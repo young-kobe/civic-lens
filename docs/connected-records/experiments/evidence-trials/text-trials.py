@@ -170,10 +170,16 @@ def lineage(directory):
 
 
 if __name__ == "__main__":
-    folder = Path(sys.argv[1])
-    if sys.argv[2] in ("retrieval", "agreement"):
-        retrieval(folder, compare_agreement=sys.argv[2] == "agreement")
-    elif sys.argv[2] == "lineage":
+    args = sys.argv[1:]
+    if len(args) == 3 and args[0] == "--bundle":
+        folder, mode = Path(args[1]), args[2]
+    elif len(args) == 2:
+        folder, mode = Path(args[0]), args[1]
+    else:
+        raise SystemExit("Usage: text-trials.py [--bundle] <directory> <retrieval|agreement|lineage>")
+    if mode in ("retrieval", "agreement"):
+        retrieval(folder, compare_agreement=mode == "agreement")
+    elif mode == "lineage":
         lineage(folder)
     else:
         raise SystemExit("Choose retrieval, agreement or lineage.")

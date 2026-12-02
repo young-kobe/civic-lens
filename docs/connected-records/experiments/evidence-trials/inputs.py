@@ -61,14 +61,25 @@ def verified(directory, key):
 
 
 if __name__ == "__main__":
-    directory = Path(sys.argv[1])
-    directory.mkdir(exist_ok=True, parents=True)
-    for key, source in SOURCES.items():
-        path = directory / key
-        if not path.exists():
-            request = Request(source["url"], headers={"User-Agent": "CivicLens research replay"})
-            with urlopen(request, timeout=60) as response:
-                body = response.read()
-            check(key, body)
-            path.write_bytes(body)
-        verified(directory, key)
+    offline = "--bundle" in sys.argv
+    args = [arg for arg in sys.argv[1:] if arg != "--bundle"]
+    if len(args) != 1:
+        raise SystemExit("Usage: inputs.py [--bundle] <directory>")
+    directory = Path(args[0])
+    if offline:
+        missing = [key for key in SOURCES if not (directory / key).exists()]
+        if missing:
+            raise SystemExit(f"Missing {len(missing)} pinned bundle files in {directory}: {missing[:5]}")
+        for key in SOURCES:
+            verified(directory, key)
+    else:
+        directory.mkdir(exist_ok=True, parents=True)
+        for key, source in SOURCES.items():
+            path = directory / key
+            if not path.exists():
+                request = Request(source["url"], headers={"User-Agent": "CivicLens research replay"})
+                with urlopen(request, timeout=60) as response:
+                    body = response.read()
+                check(key, body)
+                path.write_bytes(body)
+            verified(directory, key)
