@@ -57,7 +57,6 @@ namespace CivicLens.Infrastructure.Collection.Migrations
               JOIN public.publication_releases r ON r.release_number = c.release_number
              WHERE r.is_active;
             ALTER VIEW public_api.official_coverage OWNER TO civic_lens_public_owner;
-            GRANT SELECT ON public_api.official_coverage TO civic_lens_public;
             """;
     }
 }
