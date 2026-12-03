@@ -13,7 +13,11 @@ public sealed class SearchIndex(NpgsqlDataSource database)
 {
     private static readonly string SnippetOptions = $"StartSel={SearchResultsPage.MarkStart}, StopSel={SearchResultsPage.MarkEnd}, HighlightAll=true";
     private const string SortDate = "COALESCE(r.event_date, (r.first_published_at_utc AT TIME ZONE 'UTC')::date)";
-    private const string InRelease = "r.first_release <= @release AND (r.last_release IS NULL OR r.last_release >= @release)";
+    private const string InRelease = """
+        r.first_release <= @release AND (r.last_release IS NULL OR r.last_release >= @release)
+        AND NOT EXISTS (SELECT 1 FROM withdrawal_tombstones t
+                         WHERE t.kind = r.kind AND t.record_id = r.record_id AND r.revision_number <= t.withdrawn_revision_number)
+        """;
     private const string RankedOrder = "r.rank DESC, r.record_id";
     private const string RankedAfterCursor = "r.rank < @cursor_rank OR (r.rank = @cursor_rank AND r.record_id > @cursor_id)";
     private const string DatedOrder = $"{SortDate} DESC, r.first_published_at_utc DESC, r.record_id";

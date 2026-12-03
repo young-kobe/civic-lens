@@ -255,6 +255,36 @@ public sealed class ReleaseIngestTests(PostgresCollection postgres) : IAsyncLife
         await Assert.ThrowsAsync<InvalidDataException>(world.IngestAsync);
     }
 
+    [Fact]
+    public async Task ARollbackNeverResurrectsAWithdrawnRevisionInSearchAndAllowsAHigherRevision()
+    {
+        var first = PublishedSamples.Statement('a', "Rent cap");
+        var kept = PublishedSamples.Statement('b', "Zoning");
+        await world.PublishAndIngestAsync(1, first, kept);
+        await world.Site.PublishAsync(2, kept);
+        await ViewsSeed.ExecuteAsync(world.OperationalDatabase, $"""
+            INSERT INTO publication_withdrawals (kind, record_id, withdrawn_revision_number, withdrawn_at_utc_ticks, note, first_release, last_release)
+            VALUES ('statement', '{first.Entry.RecordId}', 1, 200, 'Withdrawn.', 2, NULL);
+            INSERT INTO withdrawal_tombstones (kind, record_id, withdrawn_revision_number, first_withdrawn_release, withdrawn_at_utc_ticks, note)
+            VALUES ('statement', '{first.Entry.RecordId}', 1, 2, 200, 'Withdrawn.');
+            """);
+        await world.IngestAsync();
+
+        await world.Site.ActivateAsync(1);
+        var back = await world.IngestAsync();
+
+        Assert.Equal(IngestOutcome.Activated, back.Outcome);
+        Assert.Equal(["b"], (await world.SearchAsync(release: 1)).Hits.Select(hit => hit.RecordId[..1]));
+        Assert.Null(await world.Index.FindRecordAsync(first.Entry.RecordId, 1, CancellationToken.None));
+
+        var corrected = first with { Entry = first.Entry with { RevisionNumber = 2, Headline = "Corrected rent cap" } };
+        await ViewsSeed.ExecuteAsync(world.OperationalDatabase, "UPDATE publication_withdrawals SET last_release = 2 WHERE last_release IS NULL");
+        await world.PublishAndIngestAsync(3, corrected, kept);
+
+        Assert.Equal(["a", "b"], (await world.SearchAsync(release: 3)).Hits.Select(hit => hit.RecordId[..1]).Order());
+        Assert.Equal(["b"], (await world.SearchAsync(release: 1)).Hits.Select(hit => hit.RecordId[..1]));
+    }
+
     private async Task<long> CountAsync(string sql)
     {
         await using var command = world.Database.CreateCommand(sql);

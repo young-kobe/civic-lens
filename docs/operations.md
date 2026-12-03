@@ -1554,8 +1554,8 @@ Run `sudo deploy/scripts/check-live.sh` from `/opt/civic-lens` after the first i
 2. Pick one published record that no relationship or brief cites, or the withdrawal stops with an error.
 3. In the review workspace, open the editor of the record and use Take off site with a reason. This checks the page path. To check the CLI path, request changes on the record and run `sudo deploy/scripts/compose.sh run --rm cli releases publish <idempotency-key> --withdraw <kind>:<id> <text>` with a new key.
 4. Check that the page of the record says it is withdrawn.
-5. Read the release numbers with `sudo deploy/scripts/compose.sh run --rm cli releases list`. Activate the release from before the withdrawal: `sudo deploy/scripts/compose.sh run --rm cli releases activate <release-number>`. The record shows again. The `blocked` list in the output names it, because review still blocks it.
-6. In the review workspace, approve the record again. The approval must resolve the open concern and carry a resolution note.
+5. Read the release numbers with `sudo deploy/scripts/compose.sh run --rm cli releases list`. Activate the release from before the withdrawal: `sudo deploy/scripts/compose.sh run --rm cli releases activate <release-number>`. Check that the record page still shows the withdrawal notice and search excludes the withdrawn revision. The `blocked` list in the output names it, because review still blocks it.
+6. In the review workspace, save and approve a new revision of the record with a correction note. Only a revision higher than the withdrawn revision publishes again.
 7. Publish a different ready record, for example the approved statement: `sudo deploy/scripts/compose.sh run --rm cli releases publish <idempotency-key> <kind>:<id>`. Do not use the record from step 6. The active release already holds it at its current revision, so the publish refuses it. Then check with `releases list` that the active release is the latest release.
 8. Start the worker: `sudo deploy/scripts/compose.sh up --detach worker`.
 

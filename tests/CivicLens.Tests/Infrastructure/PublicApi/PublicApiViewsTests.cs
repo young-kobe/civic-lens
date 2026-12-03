@@ -44,7 +44,7 @@ public sealed class PublicApiViewsTests(PostgresCollection postgres) : IAsyncLif
          "release_bill_statuses", "release_vote_bills", "statement_review_decisions", "statement_revisions", "statement_revision_speakers", "statement_revision_issues",
          "statement_drafts", "statement_candidates", "executive_action_revisions", "executive_action_revision_notices", "executive_action_documents",
          "publication_withdrawals", "publication_withdrawal_corrections", "published_records", "release_correction_histories",
-         "published_correction_histories", "published_correction_history_entries",
+         "published_correction_histories", "published_correction_history_entries", "withdrawal_tombstones",
          "action_revision_sponsorship_citations", "action_revision_text_citations", "executive_action_revision_facts", "executive_action_revision_summary_sentences", "published_entry_issues", "published_entry_policy_areas"];
 
     private string connectionString = null!;
@@ -1473,6 +1473,35 @@ public sealed class PublicApiViewsTests(PostgresCollection postgres) : IAsyncLif
            WHERE rolname = '{Role}'
         ) t ORDER BY x
         """, connectionString);
+
+    [Fact]
+    public async Task WithdrawalTombstonePreventsRollbackResurrectionAndAllowsHigherRevision()
+    {
+        var id = new string('c', 64);
+        await ExecuteAsync($"""
+            INSERT INTO publication_releases (release_number, directory_name, actor_subject, published_at_utc_ticks, record_count, is_active) VALUES
+                (1, '000001-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'owner', 100, 1, false),
+                (2, '000002-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'owner', 200, 0, false),
+                (3, '000003-cccccccccccccccccccccccccccccccc', 'owner', 300, 1, true);
+            INSERT INTO published_records (kind, record_id, first_published_at_utc_ticks) VALUES ('statement', '{id}', 100);
+            INSERT INTO publication_record_states (kind, record_id, first_release, revision_number, last_release) VALUES
+                ('statement', '{id}', 1, 1, 1),
+                ('statement', '{id}', 3, 2, NULL);
+            INSERT INTO publication_withdrawals (kind, record_id, withdrawn_revision_number, withdrawn_at_utc_ticks, note, first_release, last_release)
+            VALUES ('statement', '{id}', 1, 200, 'Removed for error.', 2, 2);
+            INSERT INTO withdrawal_tombstones (kind, record_id, withdrawn_revision_number, first_withdrawn_release, withdrawn_at_utc_ticks, note)
+            VALUES ('statement', '{id}', 1, 2, 200, 'Removed for error.');
+            """);
+
+        Assert.Equal([$"statement|{id}|2"], await PublicAsync("SELECT kind || '|' || record_id || '|' || revision_number FROM public_api.active_records"));
+        Assert.Empty(await PublicAsync("SELECT record_id FROM public_api.withdrawals"));
+
+        await ExecuteAsync("UPDATE publication_releases SET is_active = (release_number = 1)");
+
+        Assert.Empty(await PublicAsync("SELECT record_id FROM public_api.active_records"));
+        Assert.Equal([$"1|statement|{id}|1|Removed for error."], await PublicAsync(
+            "SELECT release_number || '|' || kind || '|' || record_id || '|' || withdrawn_revision_number || '|' || note FROM public_api.withdrawals"));
+    }
 
     private static string ReadOnlyGrantsScript() => string.Join('\n',
         File.ReadAllLines(Path.Combine(RepositoryRoot.FullName, "deploy", "scripts", "readonly-grants.sql")).Where(line => !line.StartsWith('\\')));
