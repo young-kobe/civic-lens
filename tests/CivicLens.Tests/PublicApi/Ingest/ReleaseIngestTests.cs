@@ -277,7 +277,7 @@ public sealed class ReleaseIngestTests(PostgresCollection postgres) : IAsyncLife
         Assert.Equal(["b"], (await world.SearchAsync(release: 1)).Hits.Select(hit => hit.RecordId[..1]));
         Assert.Null(await world.Index.FindRecordAsync(first.Entry.RecordId, 1, CancellationToken.None));
 
-        var corrected = first with { Entry = first.Entry with { RevisionNumber = 2, Headline = "Corrected rent cap" } };
+        var corrected = PublishedSamples.Statement('a', "Corrected rent cap", revision: 2);
         await ViewsSeed.ExecuteAsync(world.OperationalDatabase, "UPDATE publication_withdrawals SET last_release = 2 WHERE last_release IS NULL");
         await world.PublishAndIngestAsync(3, corrected, kept);
 

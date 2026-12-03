@@ -1496,7 +1496,7 @@ public sealed class PublicApiViewsTests(PostgresCollection postgres) : IAsyncLif
         Assert.Equal([$"statement|{id}|2"], await PublicAsync("SELECT kind || '|' || record_id || '|' || revision_number FROM public_api.active_records"));
         Assert.Empty(await PublicAsync("SELECT record_id FROM public_api.withdrawals"));
 
-        await ExecuteAsync("UPDATE publication_releases SET is_active = (release_number = 1)");
+        await ExecuteAsync("UPDATE publication_releases SET is_active = false; UPDATE publication_releases SET is_active = true WHERE release_number = 1;");
 
         Assert.Empty(await PublicAsync("SELECT record_id FROM public_api.active_records"));
         Assert.Equal([$"1|statement|{id}|1|Removed for error."], await PublicAsync(
