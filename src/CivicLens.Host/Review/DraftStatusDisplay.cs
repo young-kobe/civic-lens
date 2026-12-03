@@ -43,6 +43,7 @@ internal static class DraftStatusDisplay
         ReviewReasonCode.InaccurateSummary => "Summary does not match the source",
         ReviewReasonCode.Duplicate => "Duplicate of another record",
         ReviewReasonCode.NotRelated => "These records are not related",
+        ReviewReasonCode.InsufficientEvidence => "Insufficient evidence",
         _ => throw new ArgumentOutOfRangeException(nameof(code))
     };
 

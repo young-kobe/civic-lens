@@ -27,7 +27,15 @@ internal static class RelationshipLabels
 
     public static string Title(RelationshipType type, string statementHeadline) => $"{Type(type)}: {statementHeadline}";
 
-    public static string Basis(RelationshipMatchBasis basis) => basis == RelationshipMatchBasis.BillNumber ? "Bill number" : "Bill title";
+    public static string Basis(RelationshipMatchBasis basis) => basis switch
+    {
+        RelationshipMatchBasis.BillNumber => "Bill number",
+        RelationshipMatchBasis.BillTitle => "Bill title",
+        RelationshipMatchBasis.OfficialCitation => "Official citation",
+        RelationshipMatchBasis.LexicalMatch => "Lexical match",
+        RelationshipMatchBasis.SemanticMatch => "Semantic match",
+        _ => throw new ArgumentOutOfRangeException(nameof(basis), basis, "Relationship match basis has no label.")
+    };
 
     public static string Summary(RelationshipRevision revision) => $"{Type(revision.Type)}: {revision.Reason}";
 

@@ -517,6 +517,35 @@ public sealed class PostgresRelationshipDraftStoreTests(PostgresCollection postg
         Assert.Equal([["Pending"]], await seeder.ReadAsync("SELECT status FROM relationship_analysis"));
     }
 
+    [Fact]
+    public async Task RefreshReopensARelationshipRejectedForInsufficientEvidenceWhenEvidenceChangesAndKeepsNotRelatedClosed()
+    {
+        var pair = await SeedApprovedPairAsync();
+        await RunWorkerAsync(new FakeRelationshipDraftModel().Draft(Output()));
+        await seeder.ExecuteAsync("""
+            INSERT INTO relationship_review_decisions (decision_id, record_id, revision_number, review_state_version, kind, actor_subject, reason_code, created_at_utc_ticks)
+            VALUES (repeat('1', 32), @id, 1, 1, 'Reject', 'auth0|reviewer', 'InsufficientEvidence', 1);
+            UPDATE relationship_drafts SET review_status = 'Rejected', review_state_version = 1 WHERE record_id = @id;
+            """, ("id", pair.PairId));
+
+        await seeder.StatementAsync(Statement(revision: 2));
+        await store.RefreshPairsAsync(default);
+        Assert.Equal([["Pending"]], await seeder.ReadAsync("SELECT status FROM relationship_analysis"));
+
+        await RunWorkerAsync(new FakeRelationshipDraftModel().Draft(Output()));
+        Assert.Equal([["2", "AwaitingReview"]], await seeder.ReadAsync("SELECT current_revision_number, review_status FROM relationship_drafts"));
+
+        await seeder.ExecuteAsync("""
+            INSERT INTO relationship_review_decisions (decision_id, record_id, revision_number, review_state_version, kind, actor_subject, reason_code, created_at_utc_ticks)
+            VALUES (repeat('2', 32), @id, 2, 2, 'Reject', 'auth0|reviewer', 'NotRelated', 2);
+            UPDATE relationship_drafts SET review_status = 'Rejected', review_state_version = 2 WHERE record_id = @id;
+            """, ("id", pair.PairId));
+
+        await seeder.StatementAsync(Statement(revision: 3));
+        await store.RefreshPairsAsync(default);
+        Assert.Equal([["Succeeded"]], await seeder.ReadAsync("SELECT status FROM relationship_analysis"));
+    }
+
     private async Task<RelationshipPair> SeedPersonRevisionAsync()
     {
         var pair = await SeedApprovedPairAsync();

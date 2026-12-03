@@ -11,7 +11,7 @@ public static class ReviewReasons
     {
         PublishedRecordKind.Statement => [ReviewReasonCode.NotAStatement, ReviewReasonCode.WrongSpeaker, ReviewReasonCode.IndexPage,
             ReviewReasonCode.LowSubstance, ReviewReasonCode.InaccurateSummary, ReviewReasonCode.Duplicate],
-        PublishedRecordKind.Relationship => [ReviewReasonCode.NotRelated, ReviewReasonCode.Duplicate],
+        PublishedRecordKind.Relationship => [ReviewReasonCode.NotRelated, ReviewReasonCode.Duplicate, ReviewReasonCode.InsufficientEvidence],
         PublishedRecordKind.DocumentChange or PublishedRecordKind.Brief => [ReviewReasonCode.InaccurateSummary, ReviewReasonCode.Duplicate,
             ReviewReasonCode.LowSubstance],
         PublishedRecordKind.Action or PublishedRecordKind.Vote or PublishedRecordKind.ExecutiveAction => [ReviewReasonCode.InaccurateSummary,

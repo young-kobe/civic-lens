@@ -8,7 +8,7 @@ public sealed class ReviewReasonsTests
 {
     [Theory]
     [InlineData(PublishedRecordKind.Statement, "NotAStatement,WrongSpeaker,IndexPage,LowSubstance,InaccurateSummary,Duplicate")]
-    [InlineData(PublishedRecordKind.Relationship, "NotRelated,Duplicate")]
+    [InlineData(PublishedRecordKind.Relationship, "NotRelated,Duplicate,InsufficientEvidence")]
     [InlineData(PublishedRecordKind.DocumentChange, "InaccurateSummary,Duplicate,LowSubstance")]
     [InlineData(PublishedRecordKind.Brief, "InaccurateSummary,Duplicate,LowSubstance")]
     [InlineData(PublishedRecordKind.Action, "InaccurateSummary,Duplicate")]

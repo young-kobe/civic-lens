@@ -19,7 +19,8 @@ public sealed class MigrationHistorySquashTests(PostgresCollection postgres) : I
         "20261117225018_PublishedSenateClass",
         "20261124120000_WholeVoteTotals",
         "20261124121000_BriefCitationOrigins",
-        "20261124153000_VoteProceduralKinds"
+        "20261124153000_VoteProceduralKinds",
+        "20261203020044_RelationshipPilotBindings"
     ];
     private string? connectionString;
 

@@ -299,6 +299,10 @@ public sealed class PostgresRelationshipRevisionColumnsTests(PostgresCollection 
     [InlineData("UPDATE relationship_revisions SET statement_quote_length = match_start - statement_quote_start + match_length - 1", "ck_relationship_revisions_quote")]
     [InlineData("UPDATE relationship_revisions SET statement_quote_extraction_id = repeat('9', 64)", "ck_relationship_revisions_quote")]
     [InlineData("UPDATE relationship_revisions SET match_length = 0", "ck_relationship_revisions_match")]
+    [InlineData("UPDATE relationship_revisions SET target_role = 'Invalid'", "ck_relationship_revisions_target_role")]
+    [InlineData("UPDATE relationship_revisions SET speaker_origin = 'Invalid'", "ck_relationship_revisions_speaker_origin")]
+    [InlineData("UPDATE relationship_revisions SET target_passage_start = 0, target_passage_length = 10", "ck_relationship_revisions_target_passage")]
+    [InlineData("UPDATE relationship_revisions SET target_passage_extraction_id = match_extraction_id, target_passage_start = 0, target_passage_length = 0", "ck_relationship_revisions_target_passage")]
     [InlineData("UPDATE relationship_revisions SET author_kind = 'Code'", "ck_relationship_revisions_author_kind")]
     public async Task TheDatabaseRefusesARowThatBreaksARule(string change, string constraint)
     {
@@ -313,6 +317,7 @@ public sealed class PostgresRelationshipRevisionColumnsTests(PostgresCollection 
     [InlineData("UPDATE relationship_revisions SET statement_revision_number = 9", PostgresErrorCodes.ForeignKeyViolation)]
     [InlineData("UPDATE relationship_revisions SET target_action_revision_number = 9", PostgresErrorCodes.ForeignKeyViolation)]
     [InlineData("UPDATE relationship_revisions SET match_extraction_id = repeat('9', 64), statement_quote_extraction_id = repeat('9', 64)", PostgresErrorCodes.ForeignKeyViolation)]
+    [InlineData("UPDATE relationship_revisions SET target_passage_extraction_id = repeat('9', 64), target_passage_start = 0, target_passage_length = 5", PostgresErrorCodes.ForeignKeyViolation)]
     [InlineData("DELETE FROM statement_revisions", PostgresErrorCodes.RestrictViolation)]
     [InlineData("DELETE FROM action_revisions", PostgresErrorCodes.RestrictViolation)]
     public async Task TheDatabaseRefusesALinkThatBreaksAKey(string change, string state)
