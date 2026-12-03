@@ -29,4 +29,8 @@ public sealed record PublicationCommit(int ReleaseNumber, int? BaseReleaseNumber
     public ImmutableArray<BillHistoryBinding> BillHistories { get; init; } = [];
 
     public ImmutableArray<CorrectionHistoryBinding> CorrectionHistories { get; init; } = [];
+
+    /// <summary>Enabled statement source IDs configured for each official at publish time.</summary>
+    public ImmutableDictionary<string, ImmutableArray<string>> OfficialStatementSources { get; init; } =
+        ImmutableDictionary<string, ImmutableArray<string>>.Empty;
 }

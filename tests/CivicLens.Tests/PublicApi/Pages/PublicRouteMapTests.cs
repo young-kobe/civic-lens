@@ -53,6 +53,7 @@ public sealed class PublicRouteMapTests(PostgresCollection postgres)
         PublicationProtocol.GlossaryPagePath,
         PublicationProtocol.ReportPagePath,
         PublicationProtocol.MethodPagePath,
+        PublicationProtocol.SourcesPagePath,
         PublicationProtocol.AboutPagePath,
         PublicationProtocol.OfficialPagePath(OfficialId),
         PublicationProtocol.OfficialRecordPagePath(OfficialId),
