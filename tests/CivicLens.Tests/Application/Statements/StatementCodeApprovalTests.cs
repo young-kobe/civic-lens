@@ -138,6 +138,48 @@ public sealed class StatementCodeApprovalTests
         Assert.Single(store.Revisions);
     }
 
+    [Theory]
+    [InlineData("Warren backs rent cap\nSeptember 17, 2026\nPress Release", "2026-09-17", "September 17, 2026")]
+    [InlineData("Warren backs rent cap\nWashington, September 15, 2026 | Press Office", "2026-09-15", "Washington, September 15, 2026")]
+    [InlineData("Warren backs rent cap\nWednesday, September 2, 2026", "2026-09-02", "Wednesday, September 2, 2026")]
+    public async Task AnOlderDraftWithAStandaloneHeaderDatelineIsApprovedByCode(string header, string date, string cited)
+    {
+        var fullText = header + "\n" + Article;
+        var store = await DraftAsync(DatedEvidence(), Output(date: (date, cited)), fullText);
+
+        Assert.Equal([store.Evidence.Article.CandidateId], store.CodeApproved);
+        Assert.Equal(DateOnly.Parse(date), Assert.Single(store.Revisions).StatementDate);
+    }
+
+    [Fact]
+    public async Task AnOlderHistoricalDateInsideBodyProseStillWaitsForAPerson()
+    {
+        var bodyDateArticle = "Warren backs rent cap\nWhen Congress passed the housing act on July 30, 1965, it set limits.\n" + Article;
+        var store = await DraftAsync(DatedEvidence(), Output(date: ("1965-07-30", "July 30, 1965")), bodyDateArticle);
+
+        Assert.Empty(store.CodeApproved);
+        Assert.Single(store.Revisions);
+    }
+
+    [Fact]
+    public async Task AnOlderStandaloneDatePastTheHeaderZoneStillWaitsForAPerson()
+    {
+        var lateDateArticle = Article + "\n" + new string('x', StatementHeaderDate.MaximumHeaderOffset) + "\nSeptember 17, 2026\n";
+        var store = await DraftAsync(DatedEvidence(), Output(date: ("2026-09-17", "September 17, 2026")), lateDateArticle);
+
+        Assert.Empty(store.CodeApproved);
+        Assert.Single(store.Revisions);
+    }
+
+    [Fact]
+    public void MatchesUrlDateAcceptsMatchingYearMonthDayPathSegmentsAndRejectsMismatches()
+    {
+        Assert.True(StatementHeaderDate.MatchesUrlDate(new(2026, 9, 17), "https://office.house.gov/2026/09/17/rent-cap-release/"));
+        Assert.True(StatementHeaderDate.MatchesUrlDate(new(2026, 9, 7), "https://office.house.gov/2026/9/7/rent-cap-release/"));
+        Assert.False(StatementHeaderDate.MatchesUrlDate(new(2026, 9, 17), "https://office.house.gov/2026/09/18/rent-cap-release/"));
+        Assert.False(StatementHeaderDate.MatchesUrlDate(new(2026, 9, 17), "https://office.house.gov/media/press-releases/rent-cap"));
+    }
+
     [Fact]
     public async Task ADraftWhoseDateIsAfterTheCaptureDayWaitsForAPerson()
     {

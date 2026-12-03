@@ -645,6 +645,7 @@ The gate and drafting run on the shared owners in [analysis](analysis.md#code-ma
 - A vote decision reads the approved dated statements of its members in the Congress of the vote, with the article text. Revisit this if that set grows large.
 - The `context_json` of a run is the only record of the last settled fingerprint. A run row that someone deletes makes the pair draft again.
 - The model answer is unmeasured. The `relationships draft list` views count how often it answers none.
+- **Header dateline and URL date verification (D-25).** Code also approves an older single-speaker statement when the cited date matches a `YYYY/MM/DD` URL path. Code also accepts a standalone dateline line in the first 600 characters. Dates embedded in body prose still require the 7-day capture window. Future dates stay blocked. Enforcers: `StatementCodeApproval`, `StatementHeaderDate`. Tests: `StatementCodeApprovalTests`.
 
 Statements and actions acceptance:
 
