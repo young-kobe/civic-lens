@@ -16,34 +16,25 @@ public static class OfficialSourceCoveragePolicy
         return hasLatestFailure ? PublishedSourceCoverageStatus.Degraded : PublishedSourceCoverageStatus.Active;
     }
 
-    /// <summary>Returns enabled non-API watched sources covering each configured person on the given UTC day.</summary>
-    public static ImmutableDictionary<string, ImmutableArray<string>> StatementSourcesOf(CollectionConfiguration configuration, DateOnly asOf)
+    /// <summary>Returns enabled non-API watched sources covering each configured person on the given UTC day, using <see cref="CollectionConfiguration.CoveredPersonIdsOf"/>.</summary>
+    public static ImmutableDictionary<string, ImmutableArray<OfficialStatementSource>> StatementSourcesOf(CollectionConfiguration configuration, DateOnly asOf)
     {
         ArgumentNullException.ThrowIfNull(configuration);
-        var byOfficial = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        var byOfficial = new Dictionary<string, Dictionary<string, OfficialStatementSource>>(StringComparer.Ordinal);
         foreach (var source in configuration.Sources)
         {
             if (!source.Enabled || source.ApiParser is not null) continue;
-            if (source.OfficeOf is { Length: > 0 } officeOf)
-                Add(byOfficial, officeOf, source.Id);
-            if (source.Coverage is null) continue;
-            foreach (var interval in source.Coverage)
+            var target = new OfficialStatementSource(source.Id, source.Url);
+            foreach (var personId in configuration.CoveredPersonIdsOf(source, asOf))
             {
-                if ((interval.StartsOn is null || interval.StartsOn <= asOf) &&
-                    (interval.EndsBefore is null || asOf < interval.EndsBefore))
-                    Add(byOfficial, interval.PersonId, source.Id);
+                if (!byOfficial.TryGetValue(personId, out var sources))
+                    byOfficial[personId] = sources = new Dictionary<string, OfficialStatementSource>(StringComparer.Ordinal);
+                sources[source.Id] = target;
             }
         }
         return byOfficial.ToImmutableDictionary(
             pair => pair.Key,
-            pair => pair.Value.Order(StringComparer.Ordinal).ToImmutableArray(),
+            pair => pair.Value.Values.OrderBy(item => item.SourceId, StringComparer.Ordinal).ToImmutableArray(),
             StringComparer.Ordinal);
-    }
-
-    private static void Add(Dictionary<string, HashSet<string>> byOfficial, string officialId, string sourceId)
-    {
-        if (!byOfficial.TryGetValue(officialId, out var sources))
-            byOfficial[officialId] = sources = new HashSet<string>(StringComparer.Ordinal);
-        sources.Add(sourceId);
     }
 }

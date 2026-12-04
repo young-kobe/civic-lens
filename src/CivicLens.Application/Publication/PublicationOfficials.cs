@@ -20,7 +20,7 @@ public sealed class PublicationOfficials(CollectionConfiguration configuration, 
 
     public bool IsConfigured(string officialId) => configuredIds.Contains(officialId);
 
-    internal ImmutableDictionary<string, ImmutableArray<string>> StatementSources(DateOnly asOf) =>
+    internal ImmutableDictionary<string, ImmutableArray<OfficialStatementSource>> StatementSources(DateOnly asOf) =>
         OfficialSourceCoveragePolicy.StatementSourcesOf(configuration, asOf);
 
     internal Task<IReadOnlyList<RosterMember>> ReadRosterAsync(CancellationToken cancellationToken) => memberRoster.ReadAsync(cancellationToken);

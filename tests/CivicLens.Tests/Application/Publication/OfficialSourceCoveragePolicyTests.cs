@@ -56,6 +56,7 @@ public sealed class OfficialSourceCoveragePolicyTests
                     Url = "https://www.markey.senate.gov/old",
                     AllowedOrigin = "https://www.markey.senate.gov",
                     AllowedPathPrefix = "/",
+                    OfficeOf = "markey",
                     Coverage = [new() { PersonId = "markey", EndsBefore = new DateOnly(2026, 1, 1) }]
                 },
                 new()
@@ -74,7 +75,7 @@ public sealed class OfficialSourceCoveragePolicyTests
 
         var map = OfficialSourceCoveragePolicy.StatementSourcesOf(config, new DateOnly(2026, 6, 1));
 
-        Assert.Equal<string>(["warren-rss"], map["warren"]);
+        Assert.Equal<OfficialStatementSource>([new("warren-rss", "https://www.warren.senate.gov/rss")], map["warren"]);
         Assert.False(map.ContainsKey("markey"));
     }
 }
