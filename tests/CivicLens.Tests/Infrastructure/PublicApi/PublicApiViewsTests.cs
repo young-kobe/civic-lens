@@ -44,7 +44,7 @@ public sealed class PublicApiViewsTests(PostgresCollection postgres) : IAsyncLif
          "release_bill_statuses", "release_vote_bills", "statement_review_decisions", "statement_revisions", "statement_revision_speakers", "statement_revision_issues",
          "statement_drafts", "statement_candidates", "executive_action_revisions", "executive_action_revision_notices", "executive_action_documents",
          "publication_withdrawals", "publication_withdrawal_corrections", "published_records", "release_correction_histories",
-         "published_correction_histories", "published_correction_history_entries",
+         "published_correction_histories", "published_correction_history_entries", "withdrawal_tombstones",
          "action_revision_sponsorship_citations", "action_revision_text_citations", "executive_action_revision_facts", "executive_action_revision_summary_sentences", "published_entry_issues", "published_entry_policy_areas"];
 
     private string connectionString = null!;
@@ -86,12 +86,12 @@ public sealed class PublicApiViewsTests(PostgresCollection postgres) : IAsyncLif
         await AssertDeniedAsync(connection, "SELECT pg_try_advisory_xact_lock(1)");
         foreach (var view in new[] { "active_records", "active_release", "votes", "vote_members", "vote_first_publications", "vote_party_tallies", "vote_evidence", "vote_sources", "member_votes", "vote_issues", "party_agreement", "bills", "bill_sponsorships", "bill_sponsorship_parties", "bill_issues", "zip_districts", "officials", "official_attendance", "official_party_lines", "official_vote_parties", "official_issue_counts", "official_executive_actions", "release_officials", "release_official_terms", "release_issues", "release_issue_includes", "release_issue_excludes", "release_issue_party_lineups", "release_bill_counts", "release_official_bill_counts", "release_official_record_counts", "release_policy_areas",
             "briefs", "issue_votes", "issue_sponsors", "bill_status", "bill_keys", "record_headlines", "record_links", "relationships", "vote_facts", "statement_speakers", "statement_speaker_terms", "statement_approvers", "statements", "statement_sources", "statement_quotations", "document_changes", "document_change_officials", "document_change_sources", "document_change_hunks", "document_change_word_edits", "document_change_citations",
-            "executive_actions", "executive_action_notices", "executive_action_targets", "executive_action_summaries", "executive_action_summary_sentences", "executive_action_summary_sources", "executive_action_facts", "withdrawals", "withdrawal_corrections",
+            "executive_actions", "executive_action_notices", "executive_action_targets", "executive_action_summaries", "executive_action_summary_sentences", "executive_action_summary_sources", "executive_action_facts", "withdrawals", "withdrawal_corrections", "withdrawal_tombstones",
             "bill_text_sentences", "action_sources", "executive_action_sources", "record_entries", "record_officials", "record_issues", "record_policy_areas", "record_first_publications",
             "record_correction_histories", "record_correction_history_entries" })
         {
-            // Join and aggregate views reject writes before privilege checks. The simple release identity view reaches the missing-grant check.
-            var sqlState = view == "active_release" ? "42501" : "55000";
+            // Join and aggregate views reject writes before privilege checks. Simple single-table views reach the missing-grant check.
+            var sqlState = view is "active_release" or "withdrawal_tombstones" ? "42501" : "55000";
             await AssertDeniedAsync(connection, $"DELETE FROM public_api.{view}", sqlState);
             await AssertDeniedAsync(connection, $"UPDATE public_api.{view} SET {WritableProbeColumn(view)}", sqlState);
         }
@@ -194,6 +194,7 @@ public sealed class PublicApiViewsTests(PostgresCollection postgres) : IAsyncLif
             $"vote_sources v {Owner} {Role}:SELECT {{security_barrier=true}}",
             $"votes v {Owner} {Role}:SELECT {{security_barrier=true}}",
             $"withdrawal_corrections v {Owner} {Role}:SELECT {{security_barrier=true}}",
+            $"withdrawal_tombstones v {Owner} {Role}:SELECT {{security_barrier=true}}",
             $"withdrawals v {Owner} {Role}:SELECT {{security_barrier=true}}",
             $"zip_districts v {Owner} {Role}:SELECT {{security_barrier=true}}"
         ], objects);
@@ -1473,6 +1474,35 @@ public sealed class PublicApiViewsTests(PostgresCollection postgres) : IAsyncLif
            WHERE rolname = '{Role}'
         ) t ORDER BY x
         """, connectionString);
+
+    [Fact]
+    public async Task WithdrawalTombstonePreventsRollbackResurrectionAndAllowsHigherRevision()
+    {
+        var id = new string('c', 64);
+        await ExecuteAsync($"""
+            INSERT INTO publication_releases (release_number, directory_name, actor_subject, published_at_utc_ticks, record_count, is_active) VALUES
+                (1, '000001-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'owner', 100, 1, false),
+                (2, '000002-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'owner', 200, 0, false),
+                (3, '000003-cccccccccccccccccccccccccccccccc', 'owner', 300, 1, true);
+            INSERT INTO published_records (kind, record_id, first_published_at_utc_ticks) VALUES ('statement', '{id}', 100);
+            INSERT INTO publication_record_states (kind, record_id, first_release, revision_number, last_release) VALUES
+                ('statement', '{id}', 1, 1, 1),
+                ('statement', '{id}', 3, 2, NULL);
+            INSERT INTO publication_withdrawals (kind, record_id, withdrawn_revision_number, withdrawn_at_utc_ticks, note, first_release, last_release)
+            VALUES ('statement', '{id}', 1, 200, 'Removed for error.', 2, 2);
+            INSERT INTO withdrawal_tombstones (kind, record_id, withdrawn_revision_number, first_withdrawn_release, withdrawn_at_utc_ticks, note)
+            VALUES ('statement', '{id}', 1, 2, 200, 'Removed for error.');
+            """);
+
+        Assert.Equal([$"statement|{id}|2"], await PublicAsync("SELECT kind || '|' || record_id || '|' || revision_number FROM public_api.active_records"));
+        Assert.Empty(await PublicAsync("SELECT record_id FROM public_api.withdrawals"));
+
+        await ExecuteAsync("UPDATE publication_releases SET is_active = false; UPDATE publication_releases SET is_active = true WHERE release_number = 1;");
+
+        Assert.Empty(await PublicAsync("SELECT record_id FROM public_api.active_records"));
+        Assert.Equal([$"1|statement|{id}|1|Removed for error."], await PublicAsync(
+            "SELECT release_number || '|' || kind || '|' || record_id || '|' || withdrawn_revision_number || '|' || note FROM public_api.withdrawals"));
+    }
 
     private static string ReadOnlyGrantsScript() => string.Join('\n',
         File.ReadAllLines(Path.Combine(RepositoryRoot.FullName, "deploy", "scripts", "readonly-grants.sql")).Where(line => !line.StartsWith('\\')));

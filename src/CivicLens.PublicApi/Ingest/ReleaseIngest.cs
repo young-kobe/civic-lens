@@ -16,6 +16,7 @@ public sealed class ReleaseIngest(TypedReleaseSource source, NpgsqlDataSource da
 
         var release = read.Release;
         await using var index = await IndexTransaction.BeginAsync(database, cancellationToken);
+        await index.RecordTombstonesAsync(release.Withdrawals, cancellationToken);
         var result = await index.HasReleaseAsync(release.ReleaseNumber, cancellationToken)
             ? await ActivateAsync(index, release.ReleaseNumber, cancellationToken)
             : await IngestAsync(index, read, cancellationToken);

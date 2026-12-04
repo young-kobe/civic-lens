@@ -620,3 +620,6 @@ release_official_record_counts votes
 release_official_record_counts bills
 release_official_record_counts statements
 release_official_record_counts executive_actions
+withdrawal_tombstones kind
+withdrawal_tombstones record_id
+withdrawal_tombstones withdrawn_revision_number
