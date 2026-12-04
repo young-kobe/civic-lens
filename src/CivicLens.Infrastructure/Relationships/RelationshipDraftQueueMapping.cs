@@ -30,8 +30,12 @@ internal sealed class RelationshipDraftQueueMapping : IAnalysisQueueMapping<Rela
 
     public void AddRun(CollectionAttemptDbContext db, RelationshipAnalysisRow row, RelationshipDraftRun run)
     {
+        run.Pilot?.Validate();
         var runRow = AnalysisRunRows.Create<RelationshipAnalysisRunRow>(run.Run);
         runRow.Reason = run.Reason;
+        runRow.CandidateSetDigest = run.Pilot?.CandidateSetDigest;
+        runRow.RetrievalMethodVersion = run.Pilot?.RetrievalMethodVersion;
+        runRow.AsOfUtcTicks = run.Pilot?.AsOfUtc?.UtcTicks;
         db.Add(runRow);
     }
 
