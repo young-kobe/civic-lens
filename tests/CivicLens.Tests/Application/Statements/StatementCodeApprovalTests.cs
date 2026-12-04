@@ -151,11 +151,13 @@ public sealed class StatementCodeApprovalTests
         Assert.Equal(DateOnly.Parse(date), Assert.Single(store.Revisions).StatementDate);
     }
 
-    [Fact]
-    public async Task AnOlderHistoricalDateInsideBodyProseStillWaitsForAPerson()
+    [Theory]
+    [InlineData("Warren backs rent cap\nThe program began on September 17, 2020.\n", "2020-09-17", "The program began on September 17, 2020.")]
+    [InlineData("Warren backs rent cap\nPassed on September 17, 2020\n", "2020-09-17", "Passed on September 17, 2020")]
+    [InlineData("Warren backs rent cap\nWhen Congress passed the housing act on July 30, 1965, it set limits.\n", "1965-07-30", "July 30, 1965")]
+    public async Task AnOlderHistoricalDateInsideBodyProseOrAFullSentenceCitationStillWaitsForAPerson(string header, string date, string cited)
     {
-        var bodyDateArticle = "Warren backs rent cap\nWhen Congress passed the housing act on July 30, 1965, it set limits.\n" + Article;
-        var store = await DraftAsync(DatedEvidence(), Output(date: ("1965-07-30", "July 30, 1965")), bodyDateArticle);
+        var store = await DraftAsync(DatedEvidence(), Output(date: (date, cited)), header + Article);
 
         Assert.Empty(store.CodeApproved);
         Assert.Single(store.Revisions);
