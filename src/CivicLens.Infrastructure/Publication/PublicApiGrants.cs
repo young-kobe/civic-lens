@@ -149,7 +149,7 @@ internal static class PublicApiGrants
             public_api.bill_status, public_api.bill_keys, public_api.record_headlines, public_api.record_links, public_api.vote_facts,
             public_api.executive_actions, public_api.executive_action_notices, public_api.executive_action_targets,
             public_api.executive_action_summaries, public_api.executive_action_summary_sentences, public_api.executive_action_summary_sources,
-            public_api.executive_action_facts, public_api.withdrawals, public_api.withdrawal_corrections,
+            public_api.executive_action_facts, public_api.withdrawals, public_api.withdrawal_corrections, public_api.withdrawal_tombstones,
             public_api.vote_first_publications, public_api.vote_party_tallies, public_api.vote_evidence, public_api.vote_sources, public_api.release_issue_party_lineups,
             public_api.release_bill_counts, public_api.release_official_bill_counts, public_api.release_official_record_counts, public_api.record_correction_histories,
             public_api.record_correction_history_entries, public_api.relationships TO civic_lens_public;

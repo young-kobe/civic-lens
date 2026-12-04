@@ -72,14 +72,14 @@ public sealed class TypedReleaseRead : IAsyncDisposable
     {
         await using var command = new NpgsqlCommand("""
             SELECT kind, record_id, withdrawn_revision_number
-              FROM public_api.withdrawals
-             ORDER BY kind, record_id
+              FROM public_api.withdrawal_tombstones
+             ORDER BY kind, record_id, withdrawn_revision_number
             """, connection, snapshot);
         var withdrawals = new List<WithdrawnRevision>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
         {
-            if (!RecordKinds.TryParse(reader.GetString(0), out var kind)) throw new InvalidDataException("The withdrawals view holds an unknown kind.");
+            if (!RecordKinds.TryParse(reader.GetString(0), out var kind)) throw new InvalidDataException("The withdrawal tombstones view holds an unknown kind.");
             withdrawals.Add(new(kind, reader.GetString(1), reader.GetInt32(2)));
         }
         return withdrawals;

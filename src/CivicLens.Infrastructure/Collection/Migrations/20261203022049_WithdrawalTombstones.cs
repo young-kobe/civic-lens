@@ -117,9 +117,16 @@ namespace CivicLens.Infrastructure.Collection.Migrations
               JOIN public.publication_withdrawal_corrections c
                 ON c.kind = w.kind AND c.record_id = w.record_id AND c.first_release = w.first_release;
             ALTER VIEW public_api.withdrawal_corrections OWNER TO civic_lens_public_owner;
+
+            CREATE VIEW public_api.withdrawal_tombstones WITH (security_barrier = true) AS
+            SELECT t.kind, t.record_id, t.withdrawn_revision_number
+              FROM public.withdrawal_tombstones t;
+            ALTER VIEW public_api.withdrawal_tombstones OWNER TO civic_lens_public_owner;
             """;
 
         private const string PreviousViewsSql = """
+            DROP VIEW IF EXISTS public_api.withdrawal_tombstones;
+
             CREATE OR REPLACE VIEW public_api.withdrawal_corrections WITH (security_barrier = true) AS
             SELECT r.release_number, c.kind, c.record_id, c.first_release, c."position",
                    c.replaced_revision_number, c.published_at_utc_ticks, c.note, c.text_rewrite

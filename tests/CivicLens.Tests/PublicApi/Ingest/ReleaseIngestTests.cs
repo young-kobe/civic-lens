@@ -285,6 +285,29 @@ public sealed class ReleaseIngestTests(PostgresCollection postgres) : IAsyncLife
         Assert.Equal(["b"], (await world.SearchAsync(release: 1)).Hits.Select(hit => hit.RecordId[..1]));
     }
 
+    [Fact]
+    public async Task IngestingACorrectedRevisionAfterSkippingTheWithdrawalReleaseStillImportsTheTombstoneForPinnedReads()
+    {
+        var first = PublishedSamples.Statement('a', "Rent cap");
+        var kept = PublishedSamples.Statement('b', "Zoning");
+        await world.PublishAndIngestAsync(1, first, kept);
+
+        await world.Site.PublishAsync(2, kept);
+        await ViewsSeed.ExecuteAsync(world.OperationalDatabase, $"""
+            INSERT INTO publication_withdrawals (kind, record_id, withdrawn_revision_number, withdrawn_at_utc_ticks, note, first_release, last_release)
+            VALUES ('statement', '{first.Entry.RecordId}', 1, 200, 'Withdrawn.', 2, 2);
+            INSERT INTO withdrawal_tombstones (kind, record_id, withdrawn_revision_number, first_withdrawn_release, withdrawn_at_utc_ticks, note)
+            VALUES ('statement', '{first.Entry.RecordId}', 1, 2, 200, 'Withdrawn.');
+            """);
+
+        var corrected = PublishedSamples.Statement('a', "Corrected rent cap", revision: 2);
+        await world.PublishAndIngestAsync(3, corrected, kept);
+
+        Assert.Equal(["a", "b"], (await world.SearchAsync(release: 3)).Hits.Select(hit => hit.RecordId[..1]).Order());
+        Assert.Equal(["b"], (await world.SearchAsync(release: 1)).Hits.Select(hit => hit.RecordId[..1]));
+        Assert.Null(await world.Index.FindRecordAsync(first.Entry.RecordId, 1, CancellationToken.None));
+    }
+
     private async Task<long> CountAsync(string sql)
     {
         await using var command = world.Database.CreateCommand(sql);

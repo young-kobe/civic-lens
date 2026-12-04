@@ -67,7 +67,7 @@ public sealed class MigrationHistorySquashTests(PostgresCollection postgres) : I
             await PostgresCollectionAttemptStore.FromConnectionString(empty).MigrateAsync();
 
             Assert.Equal(CurrentIds, await ReadHistoryAsync(empty));
-            Assert.Equal(["76"], await QueryAsync("SELECT count(*)::text FROM pg_views WHERE schemaname = 'public_api'", empty));
+            Assert.Equal(["77"], await QueryAsync("SELECT count(*)::text FROM pg_views WHERE schemaname = 'public_api'", empty));
         }
         finally
         {
