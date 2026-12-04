@@ -591,6 +591,28 @@ public sealed class PostgresRelationshipDraftStoreTests(PostgresCollection postg
         Assert.Equal(1, await store.CountStatementsWithoutCongressAsync(default));
     }
 
+    [Fact]
+    public async Task GetRunRestoresPersistedPilotRunContext()
+    {
+        var pair = await SeedApprovedPairAsync();
+        await store.RefreshPairsAsync(default);
+        var claim = (await store.TryClaimAsync(pair.PairId, TimeSpan.FromMinutes(1), default))!;
+        var runId = new string('9', 32);
+        var asOf = new DateTimeOffset(2026, 11, 20, 12, 30, 0, TimeSpan.Zero);
+        var pilot = new RelationshipPilotRunContext(new string('d', 64), "bm25-v1", asOf);
+        var run = new AnalysisRun(runId, pair.PairId, RelationshipDraftTask.Task, RelationshipDraftTask.TaskVersion,
+            RelationshipDraftTask.Model, RelationshipDraftTask.PromptVersion, RelationshipDraftTask.SchemaVersion,
+            pair.PairId, null, AnalysisRunOutcome.Bypassed, AnalysisTokenUsage.None, 0, null, null, null, [],
+            "{}", asOf, asOf);
+        var checkpoint = AnalysisCheckpoint.From(claim, State.Succeeded, RelationshipDraftErrorCodes.NoRelationship);
+
+        Assert.True(await store.CheckpointAsync(checkpoint, new(run, RelationshipDraftErrorCodes.NoRelationship, pilot), default));
+
+        var loaded = await store.GetRunAsync(runId, default);
+        Assert.NotNull(loaded);
+        Assert.Equal(pilot, loaded.Pilot);
+    }
+
     private async Task<RelationshipPair> SeedApprovedPairAsync()
     {
         await seeder.StatementAsync(Statement());
