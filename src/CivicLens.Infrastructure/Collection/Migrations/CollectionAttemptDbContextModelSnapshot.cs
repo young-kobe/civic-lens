@@ -6356,6 +6356,49 @@ namespace CivicLens.Infrastructure.Collection.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CivicLens.Infrastructure.Publication.Persistence.ReleaseOfficialCoverageRow", b =>
+                {
+                    b.Property<int>("ReleaseNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("release_number");
+
+                    b.Property<string>("OfficialId")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("official_id");
+
+                    b.Property<DateOnly?>("LastCapturedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("last_captured_on");
+
+                    b.Property<int>("PublishedStatements")
+                        .HasColumnType("integer")
+                        .HasColumnName("published_statements");
+
+                    b.Property<int>("SourceCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("source_count");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("status");
+
+                    b.HasKey("ReleaseNumber", "OfficialId");
+
+                    b.ToTable("release_official_coverage", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_release_official_coverage_counts", "source_count >= 0 AND published_statements >= 0");
+
+                            t.HasCheckConstraint("ck_release_official_coverage_no_source", "status <> 'NoSource' OR source_count = 0 AND last_captured_on IS NULL");
+
+                            t.HasCheckConstraint("ck_release_official_coverage_official_id", "length(btrim(official_id)) > 0");
+
+                            t.HasCheckConstraint("ck_release_official_coverage_status", "status IN ('Active', 'Degraded', 'Unavailable', 'NoSource')");
+                        });
+                });
+
             modelBuilder.Entity("CivicLens.Infrastructure.Publication.Persistence.ReleaseOfficialRecordCountRow", b =>
                 {
                     b.Property<int>("ReleaseNumber")
@@ -10091,11 +10134,11 @@ namespace CivicLens.Infrastructure.Collection.Migrations
 
                             t.HasCheckConstraint("ck_vote_revisions_text_origin", "text_origin IN ('Model', 'Person', 'Code')");
 
-                            t.HasCheckConstraint("ck_vote_revisions_whole_totals", "(total_yea IS NULL AND total_nay IS NULL AND total_present IS NULL AND total_not_voting IS NULL) OR (totals_written AND total_yea IS NOT NULL AND total_nay IS NOT NULL AND total_present IS NOT NULL AND total_not_voting IS NOT NULL AND total_yea >= 0 AND total_nay >= 0 AND total_present >= 0 AND total_not_voting >= 0 AND total_yea::bigint + total_nay + total_present + total_not_voting <= 600)");
-
                             t.HasCheckConstraint("ck_vote_revisions_vote_source", "vote_source IN ('CongressGov', 'Voteview')");
 
                             t.HasCheckConstraint("ck_vote_revisions_voted_on_citation", "voted_on_citation_start >= 0 AND voted_on_citation_length > 0");
+
+                            t.HasCheckConstraint("ck_vote_revisions_whole_totals", "(total_yea IS NULL AND total_nay IS NULL AND total_present IS NULL AND total_not_voting IS NULL) OR (totals_written AND total_yea IS NOT NULL AND total_nay IS NOT NULL AND total_present IS NOT NULL AND total_not_voting IS NOT NULL AND total_yea >= 0 AND total_nay >= 0 AND total_present >= 0 AND total_not_voting >= 0 AND total_yea::bigint + total_nay + total_present + total_not_voting <= 600)");
                         });
                 });
 
@@ -11231,6 +11274,15 @@ namespace CivicLens.Infrastructure.Collection.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_release_official_bill_counts_official");
+                });
+
+            modelBuilder.Entity("CivicLens.Infrastructure.Publication.Persistence.ReleaseOfficialCoverageRow", b =>
+                {
+                    b.HasOne("CivicLens.Infrastructure.Publication.Persistence.PublicationReleaseRow", null)
+                        .WithMany()
+                        .HasForeignKey("ReleaseNumber")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("CivicLens.Infrastructure.Publication.Persistence.ReleaseOfficialRecordCountRow", b =>

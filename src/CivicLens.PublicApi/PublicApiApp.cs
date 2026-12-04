@@ -102,6 +102,7 @@ public static class PublicApiApp
             builder.Services.AddSingleton<ServerPageResponder>();
         }
         builder.Services.AddSingleton(new OfficialStore(views));
+        builder.Services.AddSingleton(new SourceCoverageStore(views));
         builder.Services.AddSingleton<OfficialsPageReader>();
         builder.Services.AddSingleton<VoteListReader>();
         builder.Services.AddSingleton<BillListReader>();

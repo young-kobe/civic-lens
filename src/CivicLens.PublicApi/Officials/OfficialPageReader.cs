@@ -60,6 +60,9 @@ public sealed class OfficialPageReader(NpgsqlDataSource views)
                 Office = term.Office, Kind = term.Kind, State = term.State, District = term.District, Party = term.Party, Caucus = term.Caucus, Start = term.StartsOn, End = term.EndsOn
             })],
             PublishedOn = publishedAtUtcTicks is { } ticks ? DateOnly.FromDateTime(new DateTime(ticks, DateTimeKind.Utc)) : null,
+            Coverage = detail.Coverage is { } coverage
+                ? new OfficialCoverageData(coverage.Status, coverage.SourceCount, coverage.LastCapturedOn, coverage.PublishedStatements)
+                : null,
             Attendance = [.. detail.MissedVotes.Select(figure => new OfficialAttendanceData(figure.Chamber, figure.Congress, figure.Missed, figure.Held,
                 figure.FirstVotedOn, figure.LastVotedOn))],
             PartyLines = [.. detail.PartyLines.Select(figure => new OfficialPartyLineData(figure.Chamber, figure.Congress, figure.Party, figure.WithParty,

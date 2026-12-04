@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CivicLens.Application.Collection;
 using CivicLens.Application.People;
 using CivicLens.Application.Roster;
@@ -18,6 +19,9 @@ public sealed class PublicationOfficials(CollectionConfiguration configuration, 
     private readonly HashSet<string> configuredIds = [.. configuration.People.Select(person => person.Id)];
 
     public bool IsConfigured(string officialId) => configuredIds.Contains(officialId);
+
+    internal ImmutableDictionary<string, ImmutableArray<OfficialStatementSource>> StatementSources(DateOnly asOf) =>
+        OfficialSourceCoveragePolicy.StatementSourcesOf(configuration, asOf);
 
     internal Task<IReadOnlyList<RosterMember>> ReadRosterAsync(CancellationToken cancellationToken) => memberRoster.ReadAsync(cancellationToken);
 
