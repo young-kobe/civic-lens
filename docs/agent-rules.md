@@ -36,7 +36,7 @@ These rules apply to each coding agent in this repository, in addition to AGENTS
 - Run a locked restore, a Release build, and the test classes that the change touches. CI runs the full suite.
 - On the shared dev machine, run each heavy `dotnet` command through `aye run`. It holds the machine lock, checks free memory, and adds the serial build flags.
 - Use one `FullyQualifiedName~<Class>` filter in each test command, with no `|`.
-- Run `dotnet format CivicLens.slnx --verify-no-changes --no-restore`, `python3 tools/check-docs.py`, and `python3 tools/render-architecture.py --check`.
+- Run `dotnet format CivicLens.slnx --verify-no-changes --no-restore`, `python3 tools/check-docs.py` (paths, links, code names, sentence length), and `python3 tools/render-architecture.py --check`.
 - Regenerate the schema docs after a migration.
 - For a public UI change, check the pages in a browser at 360 and 1280 px, in light and dark themes. View the screenshots.
 - Report what you did not run. Report skipped tests.
