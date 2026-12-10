@@ -310,7 +310,7 @@ Each editor shows the `ReaderReportPanel` above its form. The panel lists the op
 
 ### Authentication
 
-The Host uses `Microsoft.AspNetCore.Authentication.OpenIdConnect` 10.0.14 for the Auth0 authorization-code flow with PKCE. The CLI acts as the configured owner subject. The authenticated `review` command binds to loopback and expects an HTTPS reverse proxy; see [host](host.md).
+The Host uses `Microsoft.AspNetCore.Authentication.OpenIdConnect` 10.0.16 for the Auth0 authorization-code flow with PKCE. The Host pins Microsoft.Bcl.Cryptography 10.0.16 directly because IdentityModel still depends on the vulnerable 10.0.2. Remove the pin when IdentityModel depends on a patched version. The CLI acts as the configured owner subject. The authenticated `review` command binds to loopback and expects an HTTPS reverse proxy; see [host](host.md).
 
 ## Storage and contracts
 
