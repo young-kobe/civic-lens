@@ -22,7 +22,8 @@ public sealed class PublishedRecordsInsertOnlyTests
         Assert.Equal(["CivicLens.Infrastructure/Publication/Persistence/PublicationWithdrawalRowConfiguration.cs",
             "CivicLens.Infrastructure/Publication/Persistence/PublishedEntryRowConfiguration.cs",
             "CivicLens.Infrastructure/Publication/Persistence/PublishedRecordRow.cs",
-            "CivicLens.Infrastructure/Publication/Persistence/PublishedRecordRowConfiguration.cs"], files.Where(file => Regex.IsMatch(file.Value, @"\bPublishedRecordRow\b")).Select(file => file.Key).Order());
+            "CivicLens.Infrastructure/Publication/Persistence/PublishedRecordRowConfiguration.cs",
+            "CivicLens.Infrastructure/Publication/Persistence/WithdrawalTombstoneRowConfiguration.cs"], files.Where(file => Regex.IsMatch(file.Value, @"\bPublishedRecordRow\b")).Select(file => file.Key).Order());
         Assert.Equal(["CivicLens.Infrastructure/Publication/PublishedRecords.cs"], files.Where(file => Regex.IsMatch(file.Value, @"\bpublished_records\b")
             && !file.Key.Contains("/PublishedRecordRow", StringComparison.Ordinal)).Select(file => file.Key));
     }

@@ -29,6 +29,11 @@ internal static class RelationshipRevisionRows
         row.StatementQuoteLength = revision.StatementQuote.Length;
         row.TargetFactId = revision.TargetFactId;
         row.OfficialId = revision.OfficialId;
+        row.TargetPassageExtractionId = revision.TargetPassageSpan?.ExtractionId;
+        row.TargetPassageStart = revision.TargetPassageSpan?.Start;
+        row.TargetPassageLength = revision.TargetPassageSpan?.Length;
+        row.TargetRole = revision.TargetRole;
+        row.SpeakerOrigin = revision.SpeakerOrigin;
     }
 
     public static async Task<RelationshipRevisionPage> ReadPageAsync(CollectionAttemptDbContext db, IQueryable<RelationshipRevisionRow> query,

@@ -1,5 +1,5 @@
-# mcr.microsoft.com/dotnet/sdk:10.0.403
-FROM mcr.microsoft.com/dotnet/sdk@sha256:de4fe90a98845d75910b9769662465c84de1a934665c431279d1382b2bddc02b AS build
+# mcr.microsoft.com/dotnet/sdk:10.0.405
+FROM mcr.microsoft.com/dotnet/sdk@sha256:aff8e56307cc2389d1b07d60a2d9512402361d445be6e24630e1edf89ae50bcd AS build
 WORKDIR /src
 COPY global.json Directory.Build.props ./
 COPY src ./src
@@ -12,8 +12,8 @@ RUN dotnet publish src/CivicLens.Host --no-restore -c Release -p:UseAppHost=fals
  && dotnet publish src/CivicLens.Collector --no-restore -c Release -p:UseAppHost=false -p:SourceRevisionId=$SOURCE_REVISION_ID -o /out/collector \
  && dotnet publish src/CivicLens.PublicApi --no-restore -c Release -p:UseAppHost=false -p:SourceRevisionId=$SOURCE_REVISION_ID -o /out/search
 
-# mcr.microsoft.com/dotnet/aspnet:10.0.14
-FROM mcr.microsoft.com/dotnet/aspnet@sha256:de0ee358cdd672f7017a003bed21e9ac9ed48a27c922a59b18175b6e82fa7fee AS runtime
+# mcr.microsoft.com/dotnet/aspnet:10.0.16
+FROM mcr.microsoft.com/dotnet/aspnet@sha256:e4f02c02f087efd118ac2d279306df7ef2c686945dd9e42e53a5666564830cd7 AS runtime
 # Fallback mirror: see docs/operations.md, Container images.
 RUN sources=/etc/apt/sources.list.d/ubuntu.sources \
  && cp "$sources" /tmp/ubuntu.sources \

@@ -23,7 +23,8 @@ public static class StatementCodeApproval
         if (!IsOnlySpokenBy(officeOf, revision)) return new(SpeakerIsNotOfficeOwner);
         return ApprovalCheck.Of(() =>
         {
-            allowed.RequireApprovable(revision, evidence.Article.Extraction, IsDateReadByCode(revision.StatementDate, evidence.Article.FirstCapturedOn));
+            allowed.RequireApprovable(revision, evidence.Article.Extraction,
+                IsDateReadByCode(revision, evidence.Article));
             if (revision.AuthorKind == ReviewAuthorKind.Analysis) AiTextRules.RequireReadablePassage([revision.Headline, revision.Summary]);
         });
     }
@@ -32,6 +33,10 @@ public static class StatementCodeApproval
         officeOwner is not null && revision.OtherSpeakers.IsEmpty &&
         revision.SpeakerOfficialIds is [var speaker] && speaker == officeOwner;
 
-    private static bool IsDateReadByCode(DateOnly? statementDate, DateOnly capturedOn) =>
-        statementDate is { } date && date <= capturedOn && date >= capturedOn.AddDays(-PublishedCountRules.StatementDateWindowDays);
+    private static bool IsDateReadByCode(StatementDraftRevision revision, StatementArticle article)
+    {
+        if (revision.StatementDate is not { } date || date > article.FirstCapturedOn) return false;
+        if (date >= article.FirstCapturedOn.AddDays(-PublishedCountRules.StatementDateWindowDays)) return true;
+        return StatementHeaderDate.IsVerified(date, revision.StatementDateEvidence, article.Extraction);
+    }
 }

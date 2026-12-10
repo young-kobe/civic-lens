@@ -32,6 +32,7 @@ internal static class PublicApiGrants
 
         GRANT SELECT (release_number, published_at_utc_ticks, is_active) ON publication_releases TO civic_lens_public_owner;
         GRANT SELECT (kind, record_id, first_release, last_release, withdrawn_revision_number, withdrawn_at_utc_ticks, note) ON publication_withdrawals TO civic_lens_public_owner;
+        GRANT SELECT (kind, record_id, withdrawn_revision_number, first_withdrawn_release, withdrawn_at_utc_ticks, note) ON withdrawal_tombstones TO civic_lens_public_owner;
         GRANT SELECT (kind, record_id, first_release, "position", replaced_revision_number, published_at_utc_ticks, note, text_rewrite) ON publication_withdrawal_corrections TO civic_lens_public_owner;
         GRANT SELECT (kind, record_id, first_published_at_utc_ticks) ON published_records TO civic_lens_public_owner;
         GRANT SELECT (kind, record_id, first_release, revision_number, last_release) ON publication_record_states TO civic_lens_public_owner;
@@ -149,7 +150,7 @@ internal static class PublicApiGrants
             public_api.bill_status, public_api.bill_keys, public_api.record_headlines, public_api.record_links, public_api.vote_facts,
             public_api.executive_actions, public_api.executive_action_notices, public_api.executive_action_targets,
             public_api.executive_action_summaries, public_api.executive_action_summary_sentences, public_api.executive_action_summary_sources,
-            public_api.executive_action_facts, public_api.withdrawals, public_api.withdrawal_corrections,
+            public_api.executive_action_facts, public_api.withdrawals, public_api.withdrawal_corrections, public_api.withdrawal_tombstones,
             public_api.vote_first_publications, public_api.vote_party_tallies, public_api.vote_evidence, public_api.vote_sources, public_api.release_issue_party_lineups,
             public_api.release_bill_counts, public_api.release_official_bill_counts, public_api.release_official_record_counts, public_api.record_correction_histories,
             public_api.record_correction_history_entries, public_api.relationships TO civic_lens_public;

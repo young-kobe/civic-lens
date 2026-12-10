@@ -330,3 +330,13 @@ END
 - cols release_number integer, vote_record_id varchar(64), bill_record_id varchar(64)
 - check ck_release_vote_bills_bill_record_id: bill_record_id ~ '^[0-9a-f]{64}$'
 - check ck_release_vote_bills_vote_record_id: vote_record_id ~ '^[0-9a-f]{64}$'
+
+## withdrawal_tombstones
+
+- pk (kind, record_id, withdrawn_revision_number)
+- fk (kind, record_id) -> published_records (kind, record_id) on delete restrict
+- cols kind varchar(32), record_id varchar(64), withdrawn_revision_number integer, first_withdrawn_release integer, withdrawn_at_utc_ticks bigint, note text
+- check ck_withdrawal_tombstones_first_release: first_withdrawn_release >= 1
+- check ck_withdrawal_tombstones_note: char_length(note) >= 1 AND char_length(note) <= 500 AND btrim(note) <> ''
+- check ck_withdrawal_tombstones_revision: withdrawn_revision_number >= 1
+- check ck_withdrawal_tombstones_withdrawn_at_utc_ticks: withdrawn_at_utc_ticks >= 0 AND withdrawn_at_utc_ticks <= '3155378975999999999'

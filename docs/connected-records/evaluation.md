@@ -46,6 +46,7 @@ Under accepted decision [D-18](../roadmap.md#pending-decisions), the pilot targe
 | Position asserted on insufficient cases (pilot) | Upper bound at most 10% | At most 3 of 30 insufficient cases (exact upper bound requires 0 in 29 for 10%). |
 | Candidate coverage, first five | Observed at least 70%, lower bound above 50% | Evaluated over all frozen answerable cases. |
 | Paired gain over lexical baseline | At least 25 points (McNemar) | Smaller gains do not justify extra complexity or review cost. |
+| Solo-maintainer review budget (D-26) | At most 2 hours/week (at most 25 Plane 2 candidates/week; median at most 5 minutes per accepted link) | Operational pass/fail gate for Phase 1 pilot and R-66 queue caps. |
 
 Score retrieval and final assessment separately while keeping every frozen case in the denominator. Zero positive attributions leaves unsupported attribution rate undefined; always print numerators and denominators alongside risk-coverage pairs. Retain both the shown candidate list digest and the maintainer decision so a retrieval miss and a judgment error can be diagnosed separately.
 
