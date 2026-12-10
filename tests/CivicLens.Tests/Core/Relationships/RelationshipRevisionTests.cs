@@ -45,6 +45,34 @@ public sealed class RelationshipRevisionTests
     }
 
     [Theory]
+    [InlineData(RelationshipMatchBasis.OfficialCitation)]
+    [InlineData(RelationshipMatchBasis.LexicalMatch)]
+    [InlineData(RelationshipMatchBasis.SemanticMatch)]
+    public void LexicalSemanticAndOfficialCitationMatchesDoNotRequireTheMatchSpanInsideTheStatementQuote(RelationshipMatchBasis basis)
+    {
+        var matchSpan = new SourceSpan(new string('d', 64), 0, 20);
+        var passageSpan = new SourceSpan(new string('c', 64), 10, 45);
+        var revision = Revision() with
+        {
+            Match = new(basis, matchSpan),
+            TargetPassageSpan = passageSpan,
+            TargetRole = RelationshipTargetRole.SpecificMotion,
+            SpeakerOrigin = RelationshipSpeakerOrigin.MemberOwnWords
+        };
+
+        revision.ValidateShape();
+    }
+
+    [Fact]
+    public void AnUnboundedTargetPassageSpanOrInvalidPilotEnumIsRefused()
+    {
+        Assert.Throws<ArgumentException>(() => (Revision() with { TargetPassageSpan = new(RelationshipFixtures.ExtractionId, -1, 5) }).ValidateShape());
+        Assert.Throws<ArgumentException>(() => (Revision() with { TargetPassageSpan = new("bad", 0, 5) }).ValidateShape());
+        Assert.Throws<ArgumentException>(() => (Revision() with { TargetRole = (RelationshipTargetRole)99 }).ValidateShape());
+        Assert.Throws<ArgumentException>(() => (Revision() with { SpeakerOrigin = (RelationshipSpeakerOrigin)99 }).ValidateShape());
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("Two lines.\nHere.")]
     public void TheReasonIsOneNonEmptyLine(string reason) =>

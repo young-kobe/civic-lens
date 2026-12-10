@@ -6,7 +6,8 @@ namespace CivicLens.Core.Relationships;
 
 public sealed record RelationshipRevision(string RecordId, int RevisionNumber, string AuthorSubject, DateTimeOffset CreatedAtUtc,
     RelationshipCitation Statement, RelationshipCitation Target, RelationshipMatch Match, RelationshipType Type, string Reason,
-    SourceSpan StatementQuote, string TargetFactId, string OfficialId) : IReviewRevision
+    SourceSpan StatementQuote, string TargetFactId, string OfficialId, SourceSpan? TargetPassageSpan = null,
+    RelationshipTargetRole? TargetRole = null, RelationshipSpeakerOrigin? SpeakerOrigin = null) : IReviewRevision
 {
     public const int MaximumReasonLength = 400;
     public const int MaximumFactIdLength = 16;
@@ -23,6 +24,10 @@ public sealed record RelationshipRevision(string RecordId, int RevisionNumber, s
         ValidateSpans();
         if (!Enum.IsDefined(Type) || !RelationshipTypes.For(Target.Kind).Contains(Type))
             throw new ArgumentException("The relationship type does not fit the kind of the target.");
+        if (TargetRole is { } role && !Enum.IsDefined(role))
+            throw new ArgumentException("The relationship target role is not valid.");
+        if (SpeakerOrigin is { } origin && !Enum.IsDefined(origin))
+            throw new ArgumentException("The relationship speaker origin is not valid.");
         ReviewTextRules.ValidateText(Reason, MaximumReasonLength, nameof(Reason));
         if (Reason.Contains('\n') || Reason.Contains('\r'))
             throw new ArgumentException("The reason is one sentence on one line.", nameof(Reason));
@@ -70,8 +75,12 @@ public sealed record RelationshipRevision(string RecordId, int RevisionNumber, s
     {
         if (!IsBounded(Match.Span) || !IsBounded(StatementQuote) || StatementQuote.Length > StatementDraftRevision.MaximumQuotationLength)
             throw new ArgumentException("The matched span and the quote need bounded spans.");
-        if (!Enum.IsDefined(Match.Basis) || !StatementQuote.Covers(Match.Span))
+        if (!Enum.IsDefined(Match.Basis))
+            throw new ArgumentException("The match basis is not valid.");
+        if (Match.Basis is RelationshipMatchBasis.BillNumber or RelationshipMatchBasis.BillTitle && !StatementQuote.Covers(Match.Span))
             throw new ArgumentException("The quote must cover the matched span in the same extraction.");
+        if (TargetPassageSpan is { } passage && !IsBounded(passage))
+            throw new ArgumentException("The target passage span must be a bounded span.");
     }
 
     private static bool IsBounded(SourceSpan span) => span is { Start: >= 0, Length: > 0 } && LowercaseHex.Is(span.ExtractionId, 64);

@@ -36,8 +36,14 @@ public sealed class PostgresRelationshipDraftStore : PostgresAnalysisStore<Relat
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var row = await db.Set<RelationshipAnalysisRunRow>().AsNoTracking()
             .SingleOrDefaultAsync(candidate => candidate.RunId == runId && candidate.Task == RelationshipDraftTask.Task, cancellationToken);
-        return row is null ? null : new(AnalysisRunRows.ToRun(row), row.Reason);
+        return row is null ? null : new(AnalysisRunRows.ToRun(row), row.Reason, ReadPilotContext(row));
     }
+
+    private static RelationshipPilotRunContext? ReadPilotContext(RelationshipAnalysisRunRow row) =>
+        row.CandidateSetDigest is null && row.RetrievalMethodVersion is null && row.AsOfUtcTicks is null
+            ? null
+            : new(row.CandidateSetDigest, row.RetrievalMethodVersion,
+                row.AsOfUtcTicks is { } ticks ? new DateTimeOffset(ticks, TimeSpan.Zero) : null);
 
     public async Task<RelationshipDraftEvidence?> ReadEvidenceAsync(string pairId, CancellationToken cancellationToken)
     {

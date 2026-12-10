@@ -33,6 +33,9 @@ internal sealed class RelationshipAnalysisRunRow : IAnalysisRunRow
     public int? MaxOutputTokens { get; set; }
     public long StartedAtUtcTicks { get; set; }
     public long FinishedAtUtcTicks { get; set; }
+    public string? CandidateSetDigest { get; set; }
+    public string? RetrievalMethodVersion { get; set; }
+    public long? AsOfUtcTicks { get; set; }
 
     string IAnalysisRunRow.SubjectId
     {
