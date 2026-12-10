@@ -26,6 +26,10 @@
                     {
                         <p class="small muted">Official site: <a href="@website" rel="noopener noreferrer">@PublishedWebsite.Host(website)</a>.</p>
                     }
+                    @if (Data.Coverage is { } coverage)
+                    {
+                        <p class="small muted">@OfficialCoverageWords.OfficialSummary(coverage) <a href="@(RootPath + PublicationProtocol.SourcesPagePath)">@OfficialCoverageWords.PageTitle</a>.</p>
+                    }
                 </div>
             </header>
             @if (Data.Attendance.Length > 0 || party is not null || Data.BillsCongress is not null || Data.BillCountsAbsent)

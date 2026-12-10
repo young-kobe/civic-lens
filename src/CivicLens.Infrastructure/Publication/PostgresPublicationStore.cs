@@ -339,6 +339,7 @@ public sealed partial class PostgresPublicationStore : IPublicationStore
         }
         await ReleaseBillCounts.FillAsync(db, commit.ReleaseNumber,
             CongressCalendar.CongressOn(publishedAt.Day), commit.Records, cancellationToken);
+        await ReleaseOfficialCoverage.FillAsync(db, commit.ReleaseNumber, publishedAt.Offset, commit.OfficialStatementSources, cancellationToken);
         await PublicationWithdrawalRows.RecordAsync(db, commit, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return summary;

@@ -1,0 +1,45 @@
+@using CivicLens.PublicWeb.Components.Ui
+@using CivicLens.Publication.Contracts
+
+<PublicPage Section="PublicSection.About" CanonicalPath="@PublicationProtocol.SourcesPagePath" Title="@OfficialCoverageWords.PageTitle" Description="@OfficialCoverageWords.PageLede" RootPath="@RootPath">
+    <PageHeader Title="@OfficialCoverageWords.PageTitle" Lede="@OfficialCoverageWords.PageLede" />
+    @if (Data.Officials.Length == 0)
+    {
+        <Panel Title="Coverage snapshot" Padded="true">
+            <EmptyState Level="2" Title="No coverage snapshot yet" Text="Per-official statement source coverage is recorded for releases published after this feature launched." />
+        </Panel>
+    }
+    else
+    {
+        <Panel Title="Summary for this release" Padded="true">
+            <p>Each status reflects official statement sources checked in the last 30 days before this release@(Data.PublishedOn is { } day ? $" ({Moment.Day(day)})" : "").</p>
+            <ul>
+                <li><strong>Active:</strong> @PublishedWording.Count(Data.ActiveCount)</li>
+                <li><strong>Partially unavailable:</strong> @PublishedWording.Count(Data.DegradedCount)</li>
+                <li><strong>Unavailable:</strong> @PublishedWording.Count(Data.UnavailableCount)</li>
+                <li><strong>No source configured:</strong> @PublishedWording.Count(Data.NoSourceCount)</li>
+            </ul>
+        </Panel>
+        <Panel Title="Statement source coverage by official" Padded="true">
+            <DataTable Roles="true" Items="Data.Officials" Caption="Statement source coverage by official">
+                <Head>
+                    <TableCell Header>Official</TableCell>
+                    <TableCell Header>Status</TableCell>
+                    <TableCell Header>Last read</TableCell>
+                    <TableCell Header>Published statements</TableCell>
+                </Head>
+                <Row Context="row">
+                    <TableCell Main><a href="@(RootPath + PublicationProtocol.OfficialPagePath(row.OfficialId))">@row.Name</a></TableCell>
+                    <TableCell Label="Status">@OfficialCoverageWords.StatusLabel(row.Status)</TableCell>
+                    <TableCell Label="Last read">@OfficialCoverageWords.LastReadText(row.Status, row.LastCapturedOn)</TableCell>
+                    <TableCell Label="Published statements">@PublishedWording.Count(row.PublishedStatements)</TableCell>
+                </Row>
+            </DataTable>
+        </Panel>
+    }
+</PublicPage>
+
+@code {
+    [Parameter, EditorRequired] public SourcesCoveragePageData Data { get; set; } = default!;
+    [Parameter, EditorRequired] public string RootPath { get; set; } = string.Empty;
+}
