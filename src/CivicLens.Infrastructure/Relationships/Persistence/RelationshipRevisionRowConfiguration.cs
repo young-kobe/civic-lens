@@ -41,6 +41,8 @@ internal sealed class RelationshipRevisionRowConfiguration : IEntityTypeConfigur
             table.HasCheckConstraint("ck_relationship_revisions_target_ids",
                 $"target_action_record_id ~ {Hex64} AND target_action_revision_number >= 1 AND target_vote_record_id ~ {Hex64} AND target_vote_revision_number >= 1");
             table.HasCheckConstraint("ck_relationship_revisions_match_basis", EnumChecks.InList("match_basis", Enum.GetNames<RelationshipMatchBasis>()));
+            table.HasCheckConstraint("ck_relationship_revisions_target_role", EnumChecks.InList("target_role", Enum.GetNames<RelationshipTargetRole>()));
+            table.HasCheckConstraint("ck_relationship_revisions_speaker_origin", EnumChecks.InList("speaker_origin", Enum.GetNames<RelationshipSpeakerOrigin>()));
             table.HasCheckConstraint("ck_relationship_revisions_type", EnumChecks.InList("type", Enum.GetNames<RelationshipType>()));
             table.HasCheckConstraint("ck_relationship_revisions_type_target", TypeFitsTarget());
             table.HasCheckConstraint("ck_relationship_revisions_reason",
@@ -50,8 +52,11 @@ internal sealed class RelationshipRevisionRowConfiguration : IEntityTypeConfigur
             table.HasCheckConstraint("ck_relationship_revisions_official_id",
                 $"btrim(official_id) <> '' AND length(official_id) <= {ReviewTextRules.MaximumConfigurationIdLength}");
             table.HasCheckConstraint("ck_relationship_revisions_quote", $"""
-                statement_quote_length <= {StatementDraftRevision.MaximumQuotationLength} AND statement_quote_extraction_id = match_extraction_id
-                AND statement_quote_start <= match_start AND match_start + match_length <= statement_quote_start + statement_quote_length
+                statement_quote_length <= {StatementDraftRevision.MaximumQuotationLength}
+                AND (match_basis NOT IN ('BillNumber', 'BillTitle')
+                     OR statement_quote_extraction_id = match_extraction_id
+                        AND statement_quote_start <= match_start
+                        AND match_start + match_length <= statement_quote_start + statement_quote_length)
                 """);
         });
         builder.HasKey(row => new { row.RecordId, row.RevisionNumber });
@@ -69,13 +74,16 @@ internal sealed class RelationshipRevisionRowConfiguration : IEntityTypeConfigur
         builder.Property(row => row.TargetActionRevisionNumber).HasColumnName("target_action_revision_number");
         builder.Property(row => row.TargetVoteRecordId).HasColumnName("target_vote_record_id").HasMaxLength(64);
         builder.Property(row => row.TargetVoteRevisionNumber).HasColumnName("target_vote_revision_number");
-        builder.Property(row => row.MatchBasis).HasColumnName("match_basis").HasConversion<string>().HasMaxLength(16);
+        builder.Property(row => row.MatchBasis).HasColumnName("match_basis").HasConversion<string>().HasMaxLength(24);
+        builder.Property(row => row.TargetRole).HasColumnName("target_role").HasConversion<string>().HasMaxLength(32);
+        builder.Property(row => row.SpeakerOrigin).HasColumnName("speaker_origin").HasConversion<string>().HasMaxLength(24);
         builder.Property(row => row.Type).HasColumnName("type").HasConversion<string>().HasMaxLength(24);
         builder.Property(row => row.Reason).HasColumnName("reason").HasMaxLength(RelationshipRevision.MaximumReasonLength);
         builder.Property(row => row.TargetFactId).HasColumnName("target_fact_id").HasMaxLength(RelationshipRevision.MaximumFactIdLength);
         builder.Property(row => row.OfficialId).HasColumnName("official_id").HasMaxLength(ReviewTextRules.MaximumConfigurationIdLength);
         SourceSpanColumns.Configure(builder, "relationship_revisions", "Match", "match", optional: false);
         SourceSpanColumns.Configure(builder, "relationship_revisions", "StatementQuote", "statement_quote", optional: false);
+        SourceSpanColumns.Configure(builder, "relationship_revisions", "TargetPassage", "target_passage", optional: true);
         builder.HasIndex(row => row.RunId).IsUnique();
         builder.HasOne<RelationshipDraftRow>().WithMany().HasForeignKey(row => row.RecordId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<RelationshipAnalysisRunRow>().WithMany().HasForeignKey(row => row.RunId).OnDelete(DeleteBehavior.Restrict);

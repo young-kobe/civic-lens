@@ -10,7 +10,6 @@ namespace CivicLens.Infrastructure.Relationships;
 public sealed class PostgresRelationshipRevisionBackfillStore(IDbContextFactory<CollectionAttemptDbContext> contextFactory) : IRevisionBackfillStore
 {
     private const string ColumnsKey = "columns";
-    private static readonly HashSet<string> NoAllowedAbsences = [];
 
     private readonly RevisionBackfill<RelationshipRevisionRow, RelationshipRevision, RelationshipRevisionPage> backfill = new(contextFactory, new(
         "relationship_revision_backfill", PostgresAdvisoryLock.RelationshipReview, row => row.StatementCandidateId == null,
@@ -64,6 +63,15 @@ public sealed class PostgresRelationshipRevisionBackfillStore(IDbContextFactory<
             return [ColumnsKey];
         }
         if (RevisionJsonComparison.TryParseObject(row.RevisionJson) is not { } stored) return [RevisionJsonComparison.UnreadableKey];
-        return RevisionJsonComparison.DifferingKeys(stored, ReviewJson.ToObject(rebuilt), NoAllowedAbsences);
+        return RevisionJsonComparison.DifferingKeys(stored, ReviewJson.ToObject(rebuilt), AllowedAbsencesFor(rebuilt));
+    }
+
+    private static HashSet<string> AllowedAbsencesFor(RelationshipRevision rebuilt)
+    {
+        HashSet<string> allowed = [];
+        if (rebuilt.TargetPassageSpan is null) allowed.Add("targetPassageSpan");
+        if (rebuilt.TargetRole is null) allowed.Add("targetRole");
+        if (rebuilt.SpeakerOrigin is null) allowed.Add("speakerOrigin");
+        return allowed;
     }
 }

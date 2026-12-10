@@ -6789,6 +6789,10 @@ namespace CivicLens.Infrastructure.Collection.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("run_id");
 
+                    b.Property<long?>("AsOfUtcTicks")
+                        .HasColumnType("bigint")
+                        .HasColumnName("as_of_utc_ticks");
+
                     b.Property<long>("CacheReadTokens")
                         .HasColumnType("bigint")
                         .HasColumnName("cache_read_tokens");
@@ -6796,6 +6800,11 @@ namespace CivicLens.Infrastructure.Collection.Migrations
                     b.Property<long>("CacheWriteTokens")
                         .HasColumnType("bigint")
                         .HasColumnName("cache_write_tokens");
+
+                    b.Property<string>("CandidateSetDigest")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("candidate_set_digest");
 
                     b.Property<long>("ChargedTokens")
                         .HasColumnType("bigint")
@@ -6880,6 +6889,11 @@ namespace CivicLens.Infrastructure.Collection.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("reason");
 
+                    b.Property<string>("RetrievalMethodVersion")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("retrieval_method_version");
+
                     b.Property<string>("SchemaVersion")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -6932,6 +6946,8 @@ namespace CivicLens.Infrastructure.Collection.Migrations
 
                     b.ToTable("relationship_analysis_runs", null, t =>
                         {
+                            t.HasCheckConstraint("ck_relationship_analysis_runs_as_of_utc_ticks", "as_of_utc_ticks BETWEEN 0 AND 3155378975999999999");
+
                             t.HasCheckConstraint("ck_relationship_analysis_runs_finished_at_utc_ticks", "finished_at_utc_ticks BETWEEN 0 AND 3155378975999999999");
 
                             t.HasCheckConstraint("ck_relationship_analysis_runs_ids", "run_id ~ '^[0-9a-f]{32}$' AND input_hash ~ '^[0-9a-f]{64}$' AND (previous_run_id IS NULL OR previous_run_id ~ '^[0-9a-f]{32}$')");
@@ -6943,6 +6959,8 @@ namespace CivicLens.Infrastructure.Collection.Migrations
                             t.HasCheckConstraint("ck_relationship_analysis_runs_max_output_tokens", "max_output_tokens IS NULL OR max_output_tokens > 0");
 
                             t.HasCheckConstraint("ck_relationship_analysis_runs_outcome", "outcome IN ('Drafted','DraftDiscarded','CitationRejected','OutputRejected','Refused','OutputLimitReached','UnexpectedStop','RateLimited','ProviderUnavailable','AuthenticationFailed','ProviderRejected','ConnectionFailed','BillingFailed','ModelNotFound','ProcessingFailed','InvalidResponse','Interrupted','Bypassed')");
+
+                            t.HasCheckConstraint("ck_relationship_analysis_runs_pilot_context", "(candidate_set_digest IS NULL OR candidate_set_digest ~ '^[0-9a-f]{64}$') AND (retrieval_method_version IS NULL OR btrim(retrieval_method_version) <> '' AND length(retrieval_method_version) <= 64)");
 
                             t.HasCheckConstraint("ck_relationship_analysis_runs_reason", "reason IS NULL OR reason IN ('unchanged','noRelationship','noLongerMatches','targetRecited')");
 
@@ -7075,7 +7093,7 @@ namespace CivicLens.Infrastructure.Collection.Migrations
 
                             t.HasCheckConstraint("ck_relationship_review_decisions_kind", "kind IN ('Approve', 'RequestChanges', 'WithdrawApproval', 'Reject')");
 
-                            t.HasCheckConstraint("ck_relationship_review_decisions_reason_code", "reason_code IN ('NotRelated', 'Duplicate')");
+                            t.HasCheckConstraint("ck_relationship_review_decisions_reason_code", "reason_code IN ('NotRelated', 'Duplicate', 'InsufficientEvidence')");
 
                             t.HasCheckConstraint("ck_relationship_review_decisions_reason_code_kind", "(kind = 'Reject') = (reason_code IS NOT NULL)");
 
@@ -7111,8 +7129,8 @@ namespace CivicLens.Infrastructure.Collection.Migrations
                         .HasColumnName("created_at_utc_ticks");
 
                     b.Property<string>("MatchBasis")
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
                         .HasColumnName("match_basis");
 
                     b.Property<string>("MatchExtractionId")
@@ -7147,6 +7165,11 @@ namespace CivicLens.Infrastructure.Collection.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasColumnName("run_id");
+
+                    b.Property<string>("SpeakerOrigin")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("speaker_origin");
 
                     b.Property<string>("StatementCandidateId")
                         .HasMaxLength(64)
@@ -7189,6 +7212,24 @@ namespace CivicLens.Infrastructure.Collection.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("target_kind");
 
+                    b.Property<string>("TargetPassageExtractionId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("target_passage_extraction_id");
+
+                    b.Property<int?>("TargetPassageLength")
+                        .HasColumnType("integer")
+                        .HasColumnName("target_passage_length");
+
+                    b.Property<int?>("TargetPassageStart")
+                        .HasColumnType("integer")
+                        .HasColumnName("target_passage_start");
+
+                    b.Property<string>("TargetRole")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("target_role");
+
                     b.Property<string>("TargetVoteRecordId")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
@@ -7212,6 +7253,8 @@ namespace CivicLens.Infrastructure.Collection.Migrations
 
                     b.HasIndex("StatementQuoteExtractionId");
 
+                    b.HasIndex("TargetPassageExtractionId");
+
                     b.HasIndex("StatementCandidateId", "StatementRevisionNumber");
 
                     b.HasIndex("TargetActionRecordId", "TargetActionRevisionNumber");
@@ -7230,17 +7273,19 @@ namespace CivicLens.Infrastructure.Collection.Migrations
 
                             t.HasCheckConstraint("ck_relationship_revisions_match", "match_start >= 0 AND match_length > 0");
 
-                            t.HasCheckConstraint("ck_relationship_revisions_match_basis", "match_basis IN ('BillNumber', 'BillTitle')");
+                            t.HasCheckConstraint("ck_relationship_revisions_match_basis", "match_basis IN ('BillNumber', 'BillTitle', 'OfficialCitation', 'LexicalMatch', 'SemanticMatch')");
 
                             t.HasCheckConstraint("ck_relationship_revisions_number", "revision_number >= 1");
 
                             t.HasCheckConstraint("ck_relationship_revisions_official_id", "btrim(official_id) <> '' AND length(official_id) <= 128");
 
-                            t.HasCheckConstraint("ck_relationship_revisions_quote", "statement_quote_length <= 4096 AND statement_quote_extraction_id = match_extraction_id\nAND statement_quote_start <= match_start AND match_start + match_length <= statement_quote_start + statement_quote_length");
+                            t.HasCheckConstraint("ck_relationship_revisions_quote", "statement_quote_length <= 4096\nAND (match_basis NOT IN ('BillNumber', 'BillTitle')\n     OR statement_quote_extraction_id = match_extraction_id\n        AND statement_quote_start <= match_start\n        AND match_start + match_length <= statement_quote_start + statement_quote_length)");
 
                             t.HasCheckConstraint("ck_relationship_revisions_reason", "btrim(reason) <> '' AND length(reason) <= 400 AND reason !~ '[\\r\\n]'");
 
                             t.HasCheckConstraint("ck_relationship_revisions_run", "(author_kind = 'Analysis') = (run_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_relationship_revisions_speaker_origin", "speaker_origin IN ('MemberOwnWords', 'OfficeNarrative', 'QuotedThirdParty')");
 
                             t.HasCheckConstraint("ck_relationship_revisions_statement", "statement_candidate_id ~ '^[0-9a-f]{64}$' AND statement_revision_number >= 1");
 
@@ -7249,6 +7294,10 @@ namespace CivicLens.Infrastructure.Collection.Migrations
                             t.HasCheckConstraint("ck_relationship_revisions_target", "target_kind IS NULL AND num_nonnulls(target_action_record_id, target_action_revision_number, target_vote_record_id, target_vote_revision_number) = 0\nOR target_kind = 'Action' AND num_nonnulls(target_action_record_id, target_action_revision_number) = 2 AND num_nonnulls(target_vote_record_id, target_vote_revision_number) = 0\nOR target_kind = 'Vote' AND num_nonnulls(target_vote_record_id, target_vote_revision_number) = 2 AND num_nonnulls(target_action_record_id, target_action_revision_number) = 0");
 
                             t.HasCheckConstraint("ck_relationship_revisions_target_ids", "target_action_record_id ~ '^[0-9a-f]{64}$' AND target_action_revision_number >= 1 AND target_vote_record_id ~ '^[0-9a-f]{64}$' AND target_vote_revision_number >= 1");
+
+                            t.HasCheckConstraint("ck_relationship_revisions_target_passage", "(target_passage_extraction_id IS NULL) = (target_passage_start IS NULL) AND (target_passage_extraction_id IS NULL) = (target_passage_length IS NULL) AND target_passage_start >= 0 AND target_passage_length > 0");
+
+                            t.HasCheckConstraint("ck_relationship_revisions_target_role", "target_role IN ('SpecificMotion', 'WholeBillPackage', 'Procedural', 'NoIndividualCast', 'BillEditionSponsorship')");
 
                             t.HasCheckConstraint("ck_relationship_revisions_type", "type IN ('DescribesOwnBill', 'StatesPositionOn', 'ClaimsCreditFor', 'StatementAboutVote')");
 
@@ -11402,6 +11451,11 @@ namespace CivicLens.Infrastructure.Collection.Migrations
                     b.HasOne("CivicLens.Infrastructure.Documents.Persistence.DocumentExtractionRow", null)
                         .WithMany()
                         .HasForeignKey("StatementQuoteExtractionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("CivicLens.Infrastructure.Documents.Persistence.DocumentExtractionRow", null)
+                        .WithMany()
+                        .HasForeignKey("TargetPassageExtractionId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("CivicLens.Infrastructure.Statements.Persistence.StatementRevisionRow", null)

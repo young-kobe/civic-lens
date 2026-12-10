@@ -31,4 +31,9 @@ internal sealed class RelationshipRevisionRow : IReviewRevisionRow
     public int? StatementQuoteLength { get; set; }
     public string? TargetFactId { get; set; }
     public string? OfficialId { get; set; }
+    public string? TargetPassageExtractionId { get; set; }
+    public int? TargetPassageStart { get; set; }
+    public int? TargetPassageLength { get; set; }
+    public RelationshipTargetRole? TargetRole { get; set; }
+    public RelationshipSpeakerOrigin? SpeakerOrigin { get; set; }
 }
