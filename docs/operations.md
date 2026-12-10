@@ -994,6 +994,18 @@ dotnet run --no-build --configuration Release --project src/CivicLens.Host -- re
 
 Run order: `db migrate`, then `backfill`, then `verify`. On production, `deploy` migrates and then restarts the worker and the review host. Run `backfill` right after the deploy, because every relationship read fails until it ends. Production held 2 relationship revisions when the survey was made. The stale check does not requeue a pair whose revision still has null columns. It runs in `relationships draft refresh` and after each review decision (`AfterDecisionHooks`), so run `backfill` before both.
 
+### Relationship retrieval replay
+
+The command replays the lexical retrieval baseline of the Connected Records pilot over a folder of pinned inputs. It needs no database and no key, and it calls no model. [Statements](architecture/statements.md#relationship-retrieval-baseline) holds the method.
+
+```sh
+python3 -I docs/connected-records/experiments/evidence-trials/inputs.py /path/to/bundle
+cp docs/connected-records/experiments/evidence-trials/sources.json docs/connected-records/experiments/evidence-trials/cases.json /path/to/bundle
+dotnet run --no-build --configuration Release --project src/CivicLens.Host -- relationships retrieve --bundle /path/to/bundle
+```
+
+The command checks every pinned file first and refuses with exit code 1 on a missing file or a mismatch. It prints the path of the report. The report is a JSON file under `artifacts/relationship-retrieval` in the working directory of the process. Do not commit the bundle or the report.
+
 ## Brief drafting
 
 The `worker` command drafts one weekly brief for each closed week. [Briefs](architecture/briefs.md) holds the rules. A week runs from Monday 00:00 to the next Monday 00:00 in New York time. The brief covers the records that releases published in that week. Brief drafting runs when both required variables below are set in the worker's protected environment. A limit without `ANTHROPIC_API_KEY` stops the worker with exit code 2. The names of the officials come from the collection configuration of the worker.
