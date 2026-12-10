@@ -1,0 +1,663 @@
+{
+ "provenance": "Invented passages and queries. Rankings and stems generated once with Python sqlite3 3.53.1 FTS5 (tokenize='porter', bm25() defaults) by generate.py in this folder.",
+ "passages": [
+  {
+   "id": "w/1",
+   "text": "The Secretary shall remove unlawful images from covered platforms within 48 hours of a valid notice."
+  },
+  {
+   "id": "w/1",
+   "text": "A platform that fails to remove the images faces civil penalties, and removal notices must be kept for two years."
+  },
+  {
+   "id": "w/2",
+   "text": "Nothing in this section limits the authority of a State to enforce its own criminal laws against offenders."
+  },
+  {
+   "id": "w/3",
+   "text": "Criminal offenses include assault of a law enforcement officer, and assaulted officers may report the offenses."
+  },
+  {
+   "id": "w/4",
+   "text": "Penalties for offenses: offenders removed from detention shall be reported. Detention reports are due yearly."
+  },
+  {
+   "id": "v1",
+   "text": "On the question: Will the Senate pass the platform removal bill? Result: passed, 48 yeas and no nays."
+  },
+  {
+   "id": "v2",
+   "text": "On the amendment: Will the Senate agree to the detention amendment? Result: rejected."
+  },
+  {
+   "id": "t/1",
+   "text": "Tie text alpha beta gamma delta."
+  },
+  {
+   "id": "t/2",
+   "text": "Tie text alpha beta gamma delta."
+  },
+  {
+   "id": "t/2",
+   "text": "Tie text alpha beta gamma delta."
+  },
+  {
+   "id": "u/1",
+   "text": "The café offered naïve visitors a résumé of the city's plan; the plan didn't cover 2025-26 budgets (B2B)."
+  },
+  {
+   "id": "u/2",
+   "text": "The mayor’s “smart” plan: removing barriers, funding libraries, and renewing 3 leases."
+  },
+  {
+   "id": "p/1",
+   "text": "Section 4. Grants. The agency may award grants, and each grantee shall report on the grants it awarded."
+  },
+  {
+   "id": "p/2",
+   "text": "Appropriations are authorized for 2024 through 2030. The appropriations remain available until expended."
+  }
+ ],
+ "queries": [
+  {
+   "name": "removal of images",
+   "query": "will help remove images from the platforms within 48 hours",
+   "ranked": [
+    "w/1",
+    "v1",
+    "w/4",
+    "v2",
+    "u/2",
+    "u/1",
+    "p/1",
+    "p/2",
+    "w/3",
+    "w/2"
+   ]
+  },
+  {
+   "name": "criminal offenses",
+   "query": "expanded the list of criminal offenses to include assault of a law enforcement officer",
+   "ranked": [
+    "w/3",
+    "w/2",
+    "w/1",
+    "u/1",
+    "w/4",
+    "v2",
+    "v1",
+    "p/1",
+    "p/2",
+    "u/2"
+   ]
+  },
+  {
+   "name": "detention",
+   "query": "Detention of offenders removed",
+   "ranked": [
+    "w/4",
+    "w/2",
+    "v2",
+    "w/1",
+    "w/3",
+    "u/1",
+    "u/2",
+    "v1"
+   ]
+  },
+  {
+   "name": "repeated word",
+   "query": "plan plan plan budgets",
+   "ranked": [
+    "u/1",
+    "u/2"
+   ]
+  },
+  {
+   "name": "tie order",
+   "query": "alpha gamma",
+   "ranked": [
+    "t/1",
+    "t/2"
+   ]
+  },
+  {
+   "name": "accents",
+   "query": "cafe naive resume",
+   "ranked": [
+    "u/1"
+   ]
+  },
+  {
+   "name": "punctuation and digits",
+   "query": "The city's plan, B2B 2025-26!",
+   "ranked": [
+    "u/1",
+    "u/2",
+    "v2",
+    "v1",
+    "p/1",
+    "p/2",
+    "w/1",
+    "w/3",
+    "w/2"
+   ]
+  },
+  {
+   "name": "curly quotes",
+   "query": "the mayor's smart plan removes barriers",
+   "ranked": [
+    "u/2",
+    "u/1",
+    "w/1",
+    "w/4",
+    "v1",
+    "v2",
+    "p/1",
+    "p/2",
+    "w/3",
+    "w/2"
+   ]
+  },
+  {
+   "name": "grants",
+   "query": "grantee awarded grants",
+   "ranked": [
+    "p/1"
+   ]
+  },
+  {
+   "name": "appropriations",
+   "query": "appropriation authorized through 2030",
+   "ranked": [
+    "p/2",
+    "w/2"
+   ]
+  },
+  {
+   "name": "no match",
+   "query": "zebra xylophone",
+   "ranked": []
+  },
+  {
+   "name": "no words",
+   "query": "?!",
+   "ranked": []
+  }
+ ],
+ "stems": [
+  [
+   "cats",
+   "cat"
+  ],
+  [
+   "ponies",
+   "poni"
+  ],
+  [
+   "ties",
+   "ti"
+  ],
+  [
+   "caresses",
+   "caress"
+  ],
+  [
+   "uses",
+   "us"
+  ],
+  [
+   "yes",
+   "ye"
+  ],
+  [
+   "agreed",
+   "agre"
+  ],
+  [
+   "feed",
+   "feed"
+  ],
+  [
+   "plastered",
+   "plaster"
+  ],
+  [
+   "motoring",
+   "motor"
+  ],
+  [
+   "sing",
+   "sing"
+  ],
+  [
+   "conflated",
+   "conflat"
+  ],
+  [
+   "troubled",
+   "troubl"
+  ],
+  [
+   "sized",
+   "size"
+  ],
+  [
+   "hopping",
+   "hop"
+  ],
+  [
+   "falling",
+   "fall"
+  ],
+  [
+   "filing",
+   "file"
+  ],
+  [
+   "happy",
+   "happi"
+  ],
+  [
+   "sky",
+   "sky"
+  ],
+  [
+   "relational",
+   "relat"
+  ],
+  [
+   "conditional",
+   "condit"
+  ],
+  [
+   "rational",
+   "ration"
+  ],
+  [
+   "valenci",
+   "valenc"
+  ],
+  [
+   "digitizer",
+   "digit"
+  ],
+  [
+   "operator",
+   "oper"
+  ],
+  [
+   "formative",
+   "form"
+  ],
+  [
+   "formalize",
+   "formal"
+  ],
+  [
+   "electrical",
+   "electr"
+  ],
+  [
+   "goodness",
+   "good"
+  ],
+  [
+   "revival",
+   "reviv"
+  ],
+  [
+   "allowance",
+   "allow"
+  ],
+  [
+   "inference",
+   "infer"
+  ],
+  [
+   "airliner",
+   "airlin"
+  ],
+  [
+   "adjustable",
+   "adjust"
+  ],
+  [
+   "defensible",
+   "defens"
+  ],
+  [
+   "irritant",
+   "irrit"
+  ],
+  [
+   "replacement",
+   "replac"
+  ],
+  [
+   "adjustment",
+   "adjust"
+  ],
+  [
+   "dependent",
+   "depend"
+  ],
+  [
+   "adoption",
+   "adopt"
+  ],
+  [
+   "homologous",
+   "homolog"
+  ],
+  [
+   "communism",
+   "commun"
+  ],
+  [
+   "activate",
+   "activ"
+  ],
+  [
+   "angulariti",
+   "angular"
+  ],
+  [
+   "effective",
+   "effect"
+  ],
+  [
+   "bowdlerize",
+   "bowdler"
+  ],
+  [
+   "probate",
+   "probat"
+  ],
+  [
+   "rate",
+   "rate"
+  ],
+  [
+   "cease",
+   "ceas"
+  ],
+  [
+   "controll",
+   "control"
+  ],
+  [
+   "roll",
+   "roll"
+  ],
+  [
+   "removal",
+   "remov"
+  ],
+  [
+   "removing",
+   "remov"
+  ],
+  [
+   "removed",
+   "remov"
+  ],
+  [
+   "platforms",
+   "platform"
+  ],
+  [
+   "enforcement",
+   "enforc"
+  ],
+  [
+   "criminal",
+   "crimin"
+  ],
+  [
+   "offenses",
+   "offens"
+  ],
+  [
+   "assaulted",
+   "assault"
+  ],
+  [
+   "offenders",
+   "offend"
+  ],
+  [
+   "detention",
+   "detent"
+  ],
+  [
+   "reports",
+   "report"
+  ],
+  [
+   "penalties",
+   "penalti"
+  ],
+  [
+   "grantee",
+   "grante"
+  ],
+  [
+   "awarded",
+   "award"
+  ],
+  [
+   "appropriations",
+   "appropri"
+  ],
+  [
+   "authorized",
+   "author"
+  ],
+  [
+   "expended",
+   "expend"
+  ],
+  [
+   "renewing",
+   "renew"
+  ],
+  [
+   "libraries",
+   "librari"
+  ],
+  [
+   "barriers",
+   "barrier"
+  ],
+  [
+   "budgets",
+   "budget"
+  ],
+  [
+   "leases",
+   "leas"
+  ],
+  [
+   "visitors",
+   "visitor"
+  ],
+  [
+   "café",
+   "cafe"
+  ],
+  [
+   "naïve",
+   "naiv"
+  ],
+  [
+   "résumé",
+   "resum"
+  ],
+  [
+   "b2b",
+   "b2b"
+  ],
+  [
+   "2025",
+   "2025"
+  ],
+  [
+   "the",
+   "the"
+  ],
+  [
+   "is",
+   "is"
+  ],
+  [
+   "as",
+   "as"
+  ],
+  [
+   "of",
+   "of"
+  ],
+  [
+   "agencies",
+   "agenc"
+  ],
+  [
+   "hospitals",
+   "hospit"
+  ],
+  [
+   "provisions",
+   "provis"
+  ],
+  [
+   "amendments",
+   "amend"
+  ],
+  [
+   "congressional",
+   "congression"
+  ],
+  [
+   "legislation",
+   "legisl"
+  ],
+  [
+   "regulations",
+   "regul"
+  ],
+  [
+   "national",
+   "nation"
+  ],
+  [
+   "eventually",
+   "eventu"
+  ],
+  [
+   "generalization",
+   "gener"
+  ],
+  [
+   "organization",
+   "organ"
+  ],
+  [
+   "organizational",
+   "organiz"
+  ],
+  [
+   "hesitation",
+   "hesit"
+  ],
+  [
+   "vileness",
+   "vile"
+  ],
+  [
+   "triplicate",
+   "triplic"
+  ],
+  [
+   "hopefulness",
+   "hope"
+  ],
+  [
+   "formality",
+   "formal"
+  ],
+  [
+   "sensitivity",
+   "sensit"
+  ],
+  [
+   "sensibility",
+   "sensibl"
+  ],
+  [
+   "decisions",
+   "decis"
+  ],
+  [
+   "revisions",
+   "revis"
+  ],
+  [
+   "reviewing",
+   "review"
+  ]
+ ],
+ "pages": [
+  {
+   "html": "<p>One <b>bold</b> &amp; two</p>",
+   "paragraphs": [
+    "One bold & two"
+   ]
+  },
+  {
+   "html": "<div><p>Curly &#8217;s &rsquo; &ldquo;quoted&rdquo;&nbsp;text &lt;tag&gt; &copy; 2025</p></div>",
+   "paragraphs": [
+    "Curly ’s ’ “quoted” text <tag> © 2025"
+   ]
+  },
+  {
+   "html": "<p>Before</p><!-- <p>hidden</p> --><script>var p = '<p>script</p>';</script><p>After comment</p>",
+   "paragraphs": [
+    "Before",
+    "After comment"
+   ]
+  },
+  {
+   "html": "<p>Unclosed paragraph<p>Second wins</p>",
+   "paragraphs": [
+    "Second wins"
+   ]
+  },
+  {
+   "html": "<p/><p>Empty one before</p>",
+   "paragraphs": [
+    "",
+    "Empty one before"
+   ]
+  },
+  {
+   "html": "<P CLASS=\"x\">Upper case</P><p>a < b and c</p>",
+   "paragraphs": [
+    "Upper case",
+    "a < b and c"
+   ]
+  },
+  {
+   "html": "<p title=\"a>b\" data-x='y>z'>Attribute with angle</p>",
+   "paragraphs": [
+    "Attribute with angle"
+   ]
+  },
+  {
+   "html": "<p>\n  Many\t\tspaces\n and lines  </p><p>Trailing text only",
+   "paragraphs": [
+    "Many spaces and lines"
+   ]
+  }
+ ]
+}
