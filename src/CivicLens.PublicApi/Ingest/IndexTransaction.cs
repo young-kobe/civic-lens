@@ -131,6 +131,20 @@ public sealed class IndexTransaction : IAsyncDisposable
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
+    public async Task RecordTombstonesAsync(IReadOnlyCollection<WithdrawnRevision> withdrawals, CancellationToken cancellationToken)
+    {
+        if (withdrawals.Count == 0) return;
+        await using var command = Command("""
+            INSERT INTO withdrawal_tombstones (kind, record_id, withdrawn_revision_number)
+            SELECT * FROM unnest(@kinds, @ids, @revisions)
+            ON CONFLICT (kind, record_id, withdrawn_revision_number) DO NOTHING
+            """,
+            ("kinds", withdrawals.Select(item => PublicationProtocol.KindText(item.Kind)).ToArray()),
+            ("ids", withdrawals.Select(item => item.RecordId).ToArray()),
+            ("revisions", withdrawals.Select(item => item.WithdrawnRevisionNumber).ToArray()));
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
     public Task CommitAsync(CancellationToken cancellationToken) => transaction.CommitAsync(cancellationToken);
 
     public async ValueTask DisposeAsync()
