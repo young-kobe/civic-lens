@@ -36,8 +36,7 @@ public sealed class PostgresReleaseOfficialCoverageTests(PostgresCollection post
         var childUrl = "https://www.warren.senate.gov/newsroom/press-releases/rent-cap";
         var sha = new string('a', 64);
         await ExecuteAsync($"""
-            INSERT INTO collection_captures (content_sha256, content_type, byte_length, relative_path, created_at_utc_ticks)
-            VALUES ('{sha}', 'text/html', 100, 'captures/a', {rootSuccess.UtcTicks});
+            INSERT INTO collection_captures (sha256, byte_length) VALUES ('{sha}', 100);
             INSERT INTO collection_attempts (attempt_id, source_id, requested_url, final_url, observed_at_utc_ticks, outcome, has_response, response_status_code, response_content_encodings, has_sent_validators, capture_sha256)
             VALUES
                 ('root-ok', 'warren-rss', '{rootUrl}', '{rootUrl}', {rootSuccess.UtcTicks}, 'captured', true, 200, ARRAY[]::text[], false, '{sha}'),
