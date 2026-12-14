@@ -22,7 +22,7 @@ public static partial class LexicalTerms
         var token = new StringBuilder();
         foreach (var rune in text.EnumerateRunes())
         {
-            if (IsTokenRune(rune, token.Length > 0))
+            if (IsTokenRune(rune))
             {
                 token.Append(rune.ToString());
                 continue;
@@ -34,20 +34,32 @@ public static partial class LexicalTerms
         if (token.Length > 0 && Fold(token.ToString()) is { Length: > 0 } last) yield return last;
     }
 
-    private static bool IsTokenRune(Rune rune, bool insideToken) => Rune.GetUnicodeCategory(rune) switch
+    private static bool IsTokenRune(Rune rune) => IsRemovedDiacritic(rune) || Rune.GetUnicodeCategory(rune) switch
     {
         UnicodeCategory.UppercaseLetter or UnicodeCategory.LowercaseLetter or UnicodeCategory.TitlecaseLetter or UnicodeCategory.ModifierLetter
             or UnicodeCategory.OtherLetter or UnicodeCategory.DecimalDigitNumber or UnicodeCategory.LetterNumber or UnicodeCategory.OtherNumber
             or UnicodeCategory.PrivateUse => true,
-        UnicodeCategory.NonSpacingMark => insideToken,
         _ => false
     };
 
+    /// <summary>The combining marks that unicode61 removes with <c>remove_diacritics=1</c>. Any other combining mark ends a token.</summary>
+    private static bool IsRemovedDiacritic(Rune rune) => rune.Value is
+        (>= 0x300 and <= 0x304) or (>= 0x306 and <= 0x30C) or 0x30F or 0x311 or 0x31B or (>= 0x323 and <= 0x328) or 0x32D or 0x32E or 0x330 or 0x331;
+
+    /// <summary>Lower-cases the token and removes diacritics as unicode61 does: a combining mark is dropped, and a letter that is an ASCII base plus one
+    /// such mark becomes the base. A letter with two marks, such as the Vietnamese "ộ", keeps both.</summary>
     private static string Fold(string token)
     {
         var lower = token.ToLowerInvariant();
         if (lower.All(char.IsAscii)) return lower;
-        var decomposed = lower.Normalize(NormalizationForm.FormD);
-        return string.Concat(decomposed.Where(character => CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark));
+        var folded = new StringBuilder();
+        foreach (var rune in lower.EnumerateRunes())
+        {
+            if (IsRemovedDiacritic(rune)) continue;
+            var decomposed = rune.ToString().Normalize(NormalizationForm.FormD);
+            var isBaseWithMark = decomposed.Length == 2 && char.IsAscii(decomposed[0]) && IsRemovedDiacritic(new Rune(decomposed[1]));
+            folded.Append(isBaseWithMark ? decomposed[0] : rune.ToString());
+        }
+        return folded.ToString();
     }
 }

@@ -31,6 +31,25 @@ public sealed class LexicalParityTests
         Assert.Equal(query.Ranked, ranked);
     }
 
+    // Expected values came from SQLite 3.37.2 FTS5 with tokenize='porter unicode61' (remove_diacritics=1), read through fts5vocab.
+    [Theory]
+    [InlineData("H\u1ed9", "h\u1ed9")]
+    [InlineData("ho", "ho")]
+    [InlineData("\u00e9", "e")]
+    [InlineData("\u00d1and\u00fa", "nandu")]
+    [InlineData("Cr\u00e8me Br\u00fbl\u00e9e", "creme brule")]
+    [InlineData("e\u0301", "e")]
+    [InlineData("o\u0323\u0302", "o")]
+    [InlineData("\u00f1\u0303", "n")]
+    [InlineData("o\u0305o", "o o")]
+    [InlineData("\u01d6", "\u01d6")]
+    [InlineData("\u1ec7", "\u1ec7")]
+    [InlineData("\u01e3", "\u01e3")]
+    [InlineData("\u0386", "\u03ac")]
+    [InlineData("\u0419\u043e\u0434", "\u0439\u043e\u0434")]
+    public void DiacriticsFoldAsTheFts5Unicode61TokenizerFoldsThem(string text, string expected) =>
+        Assert.Equal(expected, string.Join(' ', LexicalTerms.OfText(text)));
+
     [Fact]
     public void TheFixtureCoversTiesAndNoMatchQueries()
     {
