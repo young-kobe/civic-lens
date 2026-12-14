@@ -65,7 +65,29 @@ public sealed class LexicalRetrievalTests
 
         var anchors = new BillAnchors(RetrievalCorpus.Build(bundle)).Find(retrievalCase);
 
-        Assert.Equal(["119s5"], [.. anchors]);
+        Assert.Equal([new BillAnchor("119s5", BillAnchorSource.TitleMatch)], [.. anchors]);
+    }
+
+    [Fact]
+    public void ABillThatTheQuoteNamesReportsNamedBillEvenWhenItsTitleDoesNotMatch()
+    {
+        var retrievalCase = Case("named", "2025-01-20", "S. 9 kangaroo", gold: []);
+        var bundle = Bundle(Cases([retrievalCase]));
+
+        var anchors = new BillAnchors(RetrievalCorpus.Build(bundle)).Find(retrievalCase);
+
+        Assert.Equal([new BillAnchor("119s9", BillAnchorSource.NamedBill)], [.. anchors]);
+    }
+
+    [Fact]
+    public void ABillThatIsBothNamedAndTitleMatchedIsAnchoredOnceAsNamedBill()
+    {
+        var retrievalCase = Case("both", "2025-01-20", "S. 5 unique pelican", gold: []);
+        var bundle = Bundle(Cases([retrievalCase]));
+
+        var anchors = new BillAnchors(RetrievalCorpus.Build(bundle)).Find(retrievalCase);
+
+        Assert.Equal([new BillAnchor("119s5", BillAnchorSource.NamedBill)], [.. anchors]);
     }
 
     [Fact]
@@ -94,8 +116,23 @@ public sealed class LexicalRetrievalTests
 
         var result = new LexicalRetrieval(RetrievalCorpus.Build(bundle), bundle.Cases).Retrieve(retrievalCase);
 
+        Assert.Empty(result.Anchors);
         Assert.Empty(result.Bm25);
         Assert.Empty(result.Bm25PlusVote);
+    }
+
+    [Fact]
+    public void TheResultCarriesTheAnchorsInTheOrderThatStageTwoSearched()
+    {
+        var retrievalCase = Case("order", "2025-01-20", "S. 9 unique pelican", gold: []);
+        var bundle = Bundle(Cases([retrievalCase]));
+
+        var result = new LexicalRetrieval(RetrievalCorpus.Build(bundle), bundle.Cases).Retrieve(retrievalCase);
+
+        Assert.Equal([new BillAnchor("119s9", BillAnchorSource.NamedBill), new BillAnchor("119s5", BillAnchorSource.TitleMatch)], [.. result.Anchors]);
+        Assert.Equal([.. result.Anchors], [.. new BillAnchors(RetrievalCorpus.Build(bundle)).Find(retrievalCase)]);
+        Assert.NotEmpty(result.Bm25);
+        Assert.All(result.Bm25, id => Assert.Contains(RetrievalCorpus.Build(bundle).BillOf(id), result.Anchors.Select(anchor => anchor.Key)));
     }
 
     [Fact]
@@ -109,7 +146,7 @@ public sealed class LexicalRetrievalTests
 
         var anchors = new BillAnchors(RetrievalCorpus.Build(bundle with { Documents = documents })).Find(retrievalCase);
 
-        Assert.Equal(["119hr44", "119s9", "119s1"], [.. anchors]);
+        Assert.Equal([new BillAnchor("119hr44", BillAnchorSource.NamedBill), new BillAnchor("119s9", BillAnchorSource.NamedBill), new BillAnchor("119s1", BillAnchorSource.TitleMatch)], [.. anchors]);
     }
 
     [Theory]
