@@ -63,11 +63,11 @@ internal static class ExecutiveActionRevisionRows
             .AsNoTracking().ToListAsync(cancellationToken)).ToLookup(fact => (fact.RecordId, fact.RevisionNumber));
         var notices = (await db.Set<ExecutiveActionRevisionNoticeRow>().FromSqlRaw(ReviewQueries.RevisionChildren("executive_action_revision_notices"), recordIds, numbers)
             .AsNoTracking().ToListAsync(cancellationToken)).ToLookup(notice => (notice.RecordId, notice.RevisionNumber));
-        var named = notices.SelectMany(group => group).ToArray();
+        var named = notices.SelectMany(group => group).Select(notice => (notice.SourceId, notice.DocumentNumber)).Distinct().ToArray();
         var documents = await db.Set<ExecutiveActionDocumentRow>().FromSqlRaw("""
                 SELECT d.* FROM executive_action_documents d JOIN unnest({0}, {1}) AS k(source_id, document_number)
                 ON d.source_id = k.source_id AND d.document_number = k.document_number
-                """, named.Select(notice => notice.SourceId).ToArray(), named.Select(notice => notice.DocumentNumber).ToArray())
+                """, named.Select(key => key.SourceId).ToArray(), named.Select(key => key.DocumentNumber).ToArray())
             .AsNoTracking().ToDictionaryAsync(document => (document.SourceId, document.DocumentNumber), cancellationToken);
         var sentences = (await db.Set<ExecutiveActionRevisionSummarySentenceRow>()
             .FromSqlRaw(ReviewQueries.RevisionChildren("executive_action_revision_summary_sentences"), recordIds, numbers)
