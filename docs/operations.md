@@ -302,25 +302,14 @@ CIVIC_LENS_WRITE_SCHEMA_DOCS=1 dotnet test CivicLens.slnx --configuration Releas
 
 ### Migration squash
 
-One baseline migration, `20261116204947_InitialSchema`, replaced the chain of 134 migrations that ended with `20261116171634_ReleaseOfficialRecordCounts`. The baseline builds the same schema as that chain. Only the column order of 36 tables differs. Production keeps all its tables and rows. Only the rows of `__EFMigrationsHistory` change.
-
-`db migrate` runs the history step before EF applies migrations. The step reads the history under a lock on the table:
+One baseline migration, `20261116204947_InitialSchema`, replaced the older migration chain. `db migrate` runs the history step before EF applies migrations. The step reads the history under a lock on the table:
 
 - The exact 134 pre-squash IDs: the step deletes them and inserts the baseline ID in one transaction. EF then finds nothing to apply.
 - No database, no history table, or an empty one: the step does nothing. EF creates a missing database and runs the baseline.
 - A history that holds the baseline ID: the step does nothing. A second `db migrate` is therefore safe.
 - Any other history: the command prints the count and the newest ID, exits with code 1, and changes nothing.
 
-Deploy the squash in this order:
-
-1. Deploy the last pre-squash commit, `4969ed76`, and run `db migrate`. The history must end with `20261116171634_ReleaseOfficialRecordCounts`.
-2. Take a fresh backup. Follow [Backups](#backups), and check that the dump completed.
-3. Deploy the squash commit. `update.sh` stops the worker and the review host, then runs `db migrate`, which runs the history step.
-4. Check the history. It must hold one row, `20261116204947_InitialSchema`.
-
-An image from before the squash cannot run its migrations on the new history. To roll back past the squash, restore the backup from step 2, then deploy the old image. Do not merge a migration PR that branched before the squash. Its history would not match the step.
-
-A development database moves the same way. If it is older than the pre-squash commit, check out `4969ed76`, run `make migrate`, and then return to the branch. Otherwise follow [Dev database reset](#dev-database-reset).
+An image from before the squash cannot run its migrations on the new history. To roll back past the squash, restore a backup from before it, then deploy the old image. Do not merge a migration PR that branched before the squash. When `db migrate` refuses an unknown history, deploy the last pre-squash version `4969ed76`, run `db migrate`, then deploy the new version again. Nothing changes before the refusal. For a development database, check out `4969ed76` and run `make migrate`, or follow [Dev database reset](#dev-database-reset).
 
 `tools/compare-squash-schema.py` builds database A from the chain at `4969ed76` and database B from the working tree, each in its own Postgres container. It compares the schema dump with sorted columns, the views, the relation options, the functions, the triggers, the indexes, the roles, and the grants. It needs Docker, git, and the .NET SDK, and it never reads production:
 
@@ -707,7 +696,7 @@ The `worker` command drafts a statement record for each candidate that the gate 
 | `CIVIC_LENS_STATEMENT_DRAFTING_DAILY_TOKENS` | Daily token limit for statement drafting calls, per UTC day. It is separate from the gate and the document-change limits. |
 | `CIVIC_LENS_ANALYSIS_CONCURRENCY` | Optional number of calls at the same time, shared with the other stages (default 2, 1 to 4) |
 
-Drafting uses Claude Sonnet 5.5, which costs more than the gate model. Gate rows that passed before you set the limit become draft rows, and the first run can spend up to the daily limit on them. Start with a low limit. A candidate whose article is over the byte cap gets no model call. It gets a draft with no revision, and a person writes the record. An entry blocked as `speakersUnavailable` stays blocked after a coverage change; the change applies only to articles admitted after it.
+Drafting uses Claude Sonnet 5.5, which costs more than the gate model. Gate rows that passed before you set the limit become draft rows, and the first run can spend up to the daily limit on them. Start with a low limit. An entry blocked as `speakersUnavailable` stays blocked after a coverage change; the change applies only to articles admitted after it.
 
 The commands below need `CIVIC_LENS_DATABASE` and `CIVIC_LENS_REVIEW_OWNER`.
 
@@ -724,7 +713,7 @@ The [live test](#verification) for statement drafting sends one paid request.
 
 ## Action drafting
 
-The `worker` command drafts one action record for each bill that has a candidate. [Actions](architecture/actions.md) holds the rules. Action drafting runs when all three required variables below are set in the worker's protected environment. A limit without `ANTHROPIC_API_KEY` or without `CIVIC_LENS_ISSUES_CONFIG` stops the worker with exit code 2. The tracked officials come from the configuration revision of the candidate, so the stage does not read the current collection configuration. The issue file gives the tracked issues of each bill.
+The `worker` command drafts one action record for each bill that has a candidate. [Actions](architecture/actions.md) holds the rules. Action drafting runs when all three required variables below are set in the worker's protected environment. A limit without `ANTHROPIC_API_KEY` or without `CIVIC_LENS_ISSUES_CONFIG` stops the worker with exit code 2. The issue file gives the tracked issues of each bill.
 
 | Variable | Meaning |
 |---|---|
@@ -734,7 +723,7 @@ The `worker` command drafts one action record for each bill that has a candidate
 | `CIVIC_LENS_ANALYSIS_CONCURRENCY` | Optional number of calls at the same time, shared with the other stages (default 2, 1 to 4) |
 | `CIVIC_LENS_ACTION_DRAFTING_BILL_TEXT` | Optional. Set to `1` to draft a bill with no CRS summary from its official bill text. Unset means off. Any other value stops the worker with exit code 2. |
 
-Leave `CIVIC_LENS_ACTION_DRAFTING_KEY_TERMS` unset too. It is `1` or unset, and it needs the bill text setting. It adds up to five key terms to each text draft of a bill with a definitions section. It stays off until the owner reads the measured sample. Leave `CIVIC_LENS_ACTION_DRAFTING_BILL_TEXT` unset. The setting stays off until the owner reads the measured sample. With the setting on, code approves each text draft after its checks pass, and the next publish shows it with its label, as a bill text summary. A draft that fails a check waits for a person. With the setting off, the step writes the text by code, as before.
+Leave `CIVIC_LENS_ACTION_DRAFTING_BILL_TEXT` and `CIVIC_LENS_ACTION_DRAFTING_KEY_TERMS` unset until the owner reads the measured sample. The key term setting is `1` or unset, and it needs the bill text setting. It adds up to five key terms to each text draft of a bill with a definitions section. With the bill text setting on, code approves each text draft after its checks pass, and the next publish shows it with its label, as a bill text summary. A draft that fails a check waits for a person.
 
 The owner measures the text prompt before the setting goes on. The command calls the paid model, so run it on request only. It reads the 20 fixed bills of `config/action-text-measure-bills.json` from the database that `CIVIC_LENS_DATABASE` names. Point it at the dev database. It needs `CIVIC_LENS_REVIEW_OWNER`, `CIVIC_LENS_ARTIFACT_DIRECTORY`, `CIVIC_LENS_ISSUES_CONFIG`, and `ANTHROPIC_API_KEY`. The text prompt byte cap is the smaller of 100,000 and the call limit minus 16,000, where the call limit is the smaller of 120,000 and the daily limit. A daily limit below 116,000 lowers the cap. The other action prompts use the smaller of 100,000 and the call limit minus 4,000. Below a daily limit of 104,000 the text cap is 12,000 bytes below that cap. From 104,000 to 116,000 the gap is 116,000 minus the daily limit, so at 110,000 it is 6,000. A bill whose prompt passes the cap gets the code write.
 
@@ -742,9 +731,9 @@ The owner measures the text prompt before the setting goes on. The command calls
 dotnet run --no-build --configuration Release --project src/CivicLens.Host -- actions text measure 1500000 config/action-text-measure-bills.json
 ```
 
-To measure the key terms, set `CIVIC_LENS_ACTION_DRAFTING_KEY_TERMS=1` for the same command. The report then lists the definitions heading and the key terms of each bill, with the cut mark of each term. `droppedKeyTerms` lists the terms that code left out. Set the same value for the worker and for the `analysis` and `actions` commands, because the setting decides which drafts are stale. The first argument is the spend cap in tokens. The command refuses to start without it. It stops before a call that could pass the cap. Each call of a 60,000 character text reserves about 77,000 tokens, so 20 bills can reserve 1,540,000 tokens. The command writes no database row. It writes the report to `artifacts/action-text-measure/<time>.json`. A bill with no stored text is skipped with its reason. Read each sentence, its grade, and its quote in the report. The sentence grades are for information. The report gives the passage grade of each bill. The passage is the headline and the sentences read as one text. It gives the mean passage grade of the run. Prompts aim for 12; code rejects above 14. A passage between them passes, so read it for clarity. A low grade is not enough, because a sentence can be easy to read and say nothing. Read each sentence against its quote. The prompt keeps the exact term of the bill and explains it in plain words. A sentence must never turn "shall be considered" into "is not treated as", or reverse a condition. Each bill also gives `textFigures` and `sentenceFigures`, the counts of dollar amounts and of dates or years in the sent bill text and in the accepted sentences. `losesFigures` is true when the text has at least one amount and the sentences have none, or the same for dates. For a flagged bill, `missingDates` lists the dates of the sent text that no accepted sentence writes the same way, for example `September 30, 2027`. The totals give `billsLosingFigures`, the number of flagged bills. A flag is a prompt to read that bill. Compare the sentences with the quotes, and check whether a central amount or date is missing. A year in a section number can cause a false flag. The flag never rejects a draft. Decide from the flagged count whether the code should reject sentences that drop figures. Put the totals and your reading of the sample on the pull request, before the publish pull request. See [text measure](architecture/actions.md#text-measure).
+To measure the key terms, set `CIVIC_LENS_ACTION_DRAFTING_KEY_TERMS=1` for the same command. Set the same value for the worker and for the `analysis` and `actions` commands, because the setting decides which drafts are stale. The first argument is the spend cap in tokens. The command refuses to start without it. It stops before a call that could pass the cap. Each call of a 60,000 character text reserves about 77,000 tokens, so 20 bills can reserve 1,540,000 tokens. The command writes no database row. It writes the report to `artifacts/action-text-measure/<time>.json`. A bill with no stored text is skipped with its reason. [Text measure](architecture/actions.md#text-measure) defines the report fields. Read each sentence against its quote. Prompts aim for grade 12 and code rejects above 14, so read a passage between them for clarity. A low grade is not enough, because a sentence can be easy to read and say nothing. The prompt keeps the exact term of the bill and explains it in plain words. A sentence must never turn "shall be considered" into "is not treated as", or reverse a condition. `losesFigures` flags a bill whose text has dollar amounts or dates and whose accepted sentences have none, or the same for dates, and `missingDates` lists the dates. A year in a section number can cause a false flag. A flag is a prompt to read that bill. It never rejects a draft. Decide from `billsLosingFigures` whether code should reject sentences that drop figures. Put the totals and your reading of the sample on the pull request, before the publish pull request.
 
-Drafting uses Claude Haiku 5.5. The first run can spend up to the daily limit on queued candidates. Start with a low limit. A bill version whose summaries or subjects have closed has up to three queued candidates. Each older one settles as `supersededByNewerCandidate` with no call, also when the newest candidate blocks. The [outcomes](architecture/actions.md#outcomes) table lists every other code.
+Drafting uses Claude Haiku 5.5. The first run can spend up to the daily limit on queued candidates. Start with a low limit. The [outcomes](architecture/actions.md#outcomes) table lists every code.
 
 The commands below need `CIVIC_LENS_DATABASE` and `CIVIC_LENS_REVIEW_OWNER`.
 
@@ -756,7 +745,7 @@ dotnet run --no-build --configuration Release --project src/CivicLens.Host -- ac
 dotnet run --no-build --configuration Release --project src/CivicLens.Host -- actions draft requeue --refused
 ```
 
-`status` prints the daily limit, any pause, the tokens charged today, and the count of entries in each outcome. `list` takes `drafted`, `unchanged`, `superseded`, `no-official`, `pending`, or `failed`, and a limit up to 500 (default 100). `requeue` moves Failed and no other rows back to Pending. `requeue --blocked --code <block-code>` moves Blocked rows with that code back to Pending. Fix the cause first, or the entry blocks again. The code is required, so one command cannot requeue every Blocked entry. Use a code from the [outcomes](architecture/actions.md#outcomes) table, or the exception type name that `list failed` shows for an unexpected error. A mistyped code requeues nothing and prints `{"requeued":0}`. `requeue --refused` moves the one candidate that a draft names as refused back to Pending, and no other rows. It skips a draft that is still rejected, because a rejected record would refuse the update again. Press Request changes on the record first, then run the command. If the update failed, run `requeue <candidate-id>`. If it is blocked, run `requeue --blocked --code <block-code>`. Until the new draft arrives, a person cannot approve the record. `analyses redraft --stale actions` moves drafted and unchanged rows of bills with an older task, prompt, or schema version back to Pending, and prints the count of entries, not bills. Older entries of a stale bill count too and settle as superseded. Use it for drafts that lack issue candidates. A prompt change alone draws no new draft, because the comparison ignores the prompt version. After the command, let the worker draft within its daily limit. The worker makes the paid calls, not the command. A paused or waiting stage follows the same table as document-change drafting: fix the key or the credit and restart the worker, or wait for the next UTC day.
+`status` prints the daily limit, any pause, the tokens charged today, and the count of entries in each outcome. `list` takes `drafted`, `unchanged`, `superseded`, `no-official`, `pending`, or `failed`, and a limit up to 500 (default 100). `requeue` moves Failed and no other rows back to Pending. `requeue --blocked --code <block-code>` moves Blocked rows with that code back to Pending. Fix the cause first, or the entry blocks again. The code is required, so one command cannot requeue every Blocked entry. Use a code from the [outcomes](architecture/actions.md#outcomes) table, or the exception type name that `list failed` shows for an unexpected error. A mistyped code requeues nothing and prints `{"requeued":0}`. `requeue --refused` moves the one candidate that a draft names as refused back to Pending, and no other rows. It skips a draft that is still rejected, because a rejected record would refuse the update again. Press Request changes on the record first, then run the command. If the update failed, run `requeue <candidate-id>`. If it is blocked, run `requeue --blocked --code <block-code>`. Until the new draft arrives, a person cannot approve the record. `analyses redraft --stale actions` moves drafted and unchanged rows of bills with an older task, prompt, or schema version back to Pending, and prints the count of entries, not bills. Use it for drafts that lack issue candidates. A prompt change alone draws no new draft, because the comparison ignores the prompt version. After the command, let the worker draft within its daily limit. The worker makes the paid calls, not the command. A paused or waiting stage follows the same table as document-change drafting: fix the key or the credit and restart the worker, or wait for the next UTC day.
 
 The [live test](#verification) for action drafting sends one paid request.
 
@@ -771,7 +760,7 @@ The `worker` command drafts one vote record for each House or Senate roll call t
 | `CIVIC_LENS_VOTE_DRAFTING_DAILY_TOKENS` | Daily token limit for vote drafting calls, per UTC day. It is separate from the other limits. Start low. |
 | `CIVIC_LENS_ANALYSIS_CONCURRENCY` | Optional number of calls at the same time, shared with the other stages (default 2, 1 to 4) |
 
-Drafting uses Claude Haiku 5.5. The first run can spend up to the daily limit on queued vote candidates. The stage runs after action drafting and before brief drafting. A roll call with no tracked member, and a re-collected vote with the same facts, settle without a call. The [outcomes](architecture/votes.md#outcomes) table lists every code.
+Drafting uses Claude Haiku 5.5. The first run can spend up to the daily limit on queued vote candidates. The [outcomes](architecture/votes.md#outcomes) table lists every code.
 
 The commands below need `CIVIC_LENS_DATABASE` and `CIVIC_LENS_REVIEW_OWNER`.
 
@@ -783,13 +772,11 @@ dotnet run --no-build --configuration Release --project src/CivicLens.Host -- vo
 dotnet run --no-build --configuration Release --project src/CivicLens.Host -- votes draft requeue --refused
 ```
 
-`status` prints one JSON object. Its `queue` field holds the daily limit, any pause, `chargedToday`, and `counts` for each outcome. Its `waitingForBill` field is the number of votes on a bill that wait for the bill detail and have no queue row yet. `list` takes `drafted`, `unchanged`, `superseded`, `no-member`, `pending`, or `failed`, and a limit up to 500 (default 100). `requeue` moves Failed and no other rows back to Pending. `requeue --blocked --code <block-code>` moves Blocked rows with that code back to Pending. Fix the cause first, or the entry blocks again. The code is required. Use a code from the [outcomes](architecture/votes.md#outcomes) table. A mistyped code requeues nothing and prints `{"requeued":0}`. `requeue --refused` moves the one candidate that a rejected draft names as refused back to Pending, and no other rows. Run it after a person pressed Request changes on the record, because a rejected record refuses the update again. If the update failed, run `requeue <candidate-id>`. If it is blocked, run `requeue --blocked --code <block-code>`. Until the new draft arrives, a person cannot approve the record. `analyses redraft --stale votes` moves drafted and unchanged rows of votes on a bill with an older task, prompt, or schema version back to Pending. It prints the count of entries, not roll calls. Older entries of a stale roll call count too and settle as superseded. The newest drafted run of the roll call decides. A vote with no bill never moves. A redraft can write new revisions. Code approval of a new revision can queue relationship pairs, and a queued pair can cost a model call. An approved link that cites the old revision shows "cited records changed" and needs a person. A vote redraft requeues no brief, because briefs cannot cite votes. The worker then drafts each requeued vote again, because its newest draft used an older prompt. The daily limit bounds the spend. A second run of the command requeues nothing. A vote whose text a person wrote, or that has an open concern or a withdrawn approval, is skipped. A vote on an older prompt that is collected again, corrected, or requeued also drafts again with no command, once for each stale roll call. A Failed redraft keeps the old text, and only `votes draft requeue` retries it. Code approves new model text when the checks pass, and the next publish replaces the published text, so no publish option is needed. The model also chooses the issues again, so they can change. Each replaced vote gains a public correction entry. It reads "Summary rewritten by the AI model" when only the headline or the summary changed. After the command, let the worker draft within its daily limit. The worker makes the paid calls, not the command. A paused or waiting stage follows the same table as document-change drafting: fix the key or the credit and restart the worker, or wait for the next UTC day.
+`status` prints one JSON object. Its `queue` field holds the daily limit, any pause, `chargedToday`, and `counts` for each outcome. Its `waitingForBill` field counts the votes on a bill that wait for the bill detail. `list` takes `drafted`, `unchanged`, `superseded`, `no-member`, `pending`, or `failed`, and a limit up to 500 (default 100). `requeue` moves Failed and no other rows back to Pending. `requeue --blocked --code <block-code>` moves Blocked rows with that code back to Pending. Fix the cause first, or the entry blocks again. The code is required. Use a code from the [outcomes](architecture/votes.md#outcomes) table. A mistyped code requeues nothing and prints `{"requeued":0}`. `requeue --refused` moves the one candidate that a rejected draft names as refused back to Pending, and no other rows. Run it after a person pressed Request changes on the record, because a rejected record refuses the update again. If the update failed, run `requeue <candidate-id>`. If it is blocked, run `requeue --blocked --code <block-code>`. Until the new draft arrives, a person cannot approve the record. `analyses redraft --stale votes` moves drafted and unchanged rows of votes on a bill with an older task, prompt, or schema version back to Pending. It prints the count of entries, not roll calls. [Redraft](architecture/votes.md#redraft) gives the rules and the effects. Check the effects before you run it, because a redraft can queue relationship pairs and model calls. A second run requeues nothing. A Failed redraft keeps the old text, and only `votes draft requeue` retries it. After the command, let the worker draft within its daily limit. The worker makes the paid calls, not the command. A paused or waiting stage follows the same table as document-change drafting: fix the key or the credit and restart the worker, or wait for the next UTC day.
 
 ### Vote text backfill
 
 Published votes from before code text hold model text. `votes text backfill` moves them to code text. It makes no model call and spends no tokens. It needs `CIVIC_LENS_DATABASE`, `CIVIC_LENS_REVIEW_OWNER`, `CIVIC_LENS_ARTIFACT_DIRECTORY`, and `CIVIC_LENS_ISSUES_CONFIG`.
-
-Run `votes text backfill` or `actions text backfill` in production only after the correction text rewrite kind deploys. Before it, the history entry of a moved vote reads "Summary rewritten by the AI model", and that is false. After it, the entry reads "Wording rewritten by code". Run `actions text backfill` only after the bill code rewrite change also deploys. Before it, a moved bill reads "Updated from the source".
 
 ```sh
 dotnet run --no-build --configuration Release --project src/CivicLens.Host -- votes text backfill 500
@@ -813,24 +800,9 @@ Order of use:
 3. Look at each skip. Let the worker draft a `factsChanged` or `draftPending` vote, then run the command again with no cursor.
 4. Publish a release; see [Publish a release](#publish-a-release). Each moved vote then shows its code text and the code label.
 
-### Action revision backfill
-
-R-63 steps 2 and 3 move old action revisions into columns and child rows. Earlier revisions can also need the CRS summary body derived from their exact stored citation. Current writers mark that derivation complete, including a legitimate null body. The commands need `CIVIC_LENS_DATABASE` and `CIVIC_LENS_REVIEW_OWNER`.
-
-```sh
-dotnet run --no-build --configuration Release --project src/CivicLens.Host -- actions revisions backfill 500
-dotnet run --no-build --configuration Release --project src/CivicLens.Host -- actions revisions verify
-```
-
-`backfill <limit>` moves at most `limit` revisions with no event date, an unfinished CRS derivation (`crs_summary_read = false`), or no introduced date. It walks the table in key order in batches of 25. Each batch holds the action review lock. Legacy rows get their columns and issue, sponsorship, and citation rows rebuilt from JSON. Already typed rows keep those values and children. Unread CRS bodies use only the revision's exact pinned extraction and summary version. A null body is a completed result. A missing introduced date comes from the stored detail page of the candidate of the revision. A detail page with no exact introduced line gives no date, and the row is skipped with `RebuildMismatch`. Until a row has its date, its bill stays public and its pages print no introduction date. Each row is read back inside its savepoint. The rebuilt revision must equal its stored JSON, and the body and marker must equal the computed values. This comparison reuses the computed body, without reading its extraction again. A mismatch rolls the row back with `RebuildMismatch`. Completed rows are skipped on a rerun. The command prints `examined`, `moved`, `skipped`, `skippedByReason`, and the first 50 skipped revision keys and reasons. Its exit code is 1 when any row was skipped. Reasons are `UnreadableJson`, `InvalidShape`, `RebuildMismatch`, and `database:<constraint>`. A skipped row keeps its earlier columns and children.
-
-`verify` rebuilds every revision from its rows and compares it to its JSON as trees. It reports unfinished CRS derivations and revisions with no introduced date as legacy. Completed CRS bodies are checked during the backfill write; verification does not derive them again. It writes nothing and takes no lock. It prints `checked`, `legacy`, `mismatched`, and the first 20 mismatches as record ID, revision number, and JSON key names. It never prints text. The exit code is 1 while `legacy` or `mismatched` is above 0. No key is allowed to be absent.
-
-Run order: `db migrate`, then `backfill`, then `verify`. Every action reader reads the columns and fails on a row with null columns. That includes the review pages, the queue, the relationship and brief readers, and the redraft skip. On production, `deploy` restarts the worker and the review host, so run `backfill` right after the deploy. For a manual run, start the new code only when `verify` exits 0, so `legacy` and `mismatched` are both 0.
-
 ### Action code text backfill
 
-Published bill records from before code text keep their retired text. They are the CRS rewrites, the title-only model drafts, and the code headlines that read "introduced by". The owner command moves them to code text with no model call. Run it only after the deploy order in [vote text backfill](#vote-text-backfill). The commands need `CIVIC_LENS_DATABASE`, `CIVIC_LENS_REVIEW_OWNER`, `CIVIC_LENS_ARTIFACT_DIRECTORY`, and `CIVIC_LENS_ISSUES_CONFIG`.
+Published bill records from before code text keep their retired text. They are the CRS rewrites, the title-only model drafts, and the code headlines that read "introduced by". The owner command moves them to code text with no model call. The commands need `CIVIC_LENS_DATABASE`, `CIVIC_LENS_REVIEW_OWNER`, `CIVIC_LENS_ARTIFACT_DIRECTORY`, and `CIVIC_LENS_ISSUES_CONFIG`.
 
 ```sh
 dotnet run --no-build --configuration Release --project src/CivicLens.Host -- actions text backfill 500
@@ -847,7 +819,7 @@ Order of use:
 2. Check `actions draft status`. Wait until no entry is pending, so few records skip with `draftPending`.
 3. Run `actions text backfill 500`. Pass the printed `nextCursor` to the next run. Stop when `nextCursor` is null.
 4. Run `actions text backfill 500` once more with no cursor. It must print `examined` 0, apart from records that skipped.
-5. Let the worker publish. A release holds at most 64 records, and releases come at least 10 minutes apart, so the moved records publish over many releases. The first production run moved 19,524 records, which publish over about 50 hours. Other records keep publishing, because kinds share each release.
+5. Let the worker publish. A release holds at most 64 records, and releases come at least 10 minutes apart, so the moved records publish over many releases. Other records keep publishing, because kinds share each release.
 
 Each moved record whose facts stayed the same gains a history entry that reads "Wording rewritten by code". A moved record can queue relationship pairs, as a worker revision does. The command is safe to repeat. A moved record holds current code text, so a second run finds nothing.
 
@@ -881,22 +853,43 @@ The owner measures the prompt first. The command calls the paid model, so run it
 dotnet run --no-build --configuration Release --project src/CivicLens.Host -- executive-actions text measure 1500000 <documents-file>
 ```
 
-### Executive action revision backfill
+## Revision backfills
 
-R-63 step 3 moves old executive action revisions into columns and child rows. A revision written by current code already has them. The commands need `CIVIC_LENS_DATABASE` and `CIVIC_LENS_REVIEW_OWNER`.
+Old revisions of six record kinds keep their data in a JSON column. R-63 moves each kind into typed columns and child rows. A revision that current code writes already has them. Every reader of a kind reads the columns, and it fails on a row with null columns with the error "Run the <kind> revision backfill." The kinds are action, executive action, statement, brief, document change, and relationship. Each kind has the two commands `<kind> revisions backfill <limit>` and `<kind> revisions verify`. The commands need `CIVIC_LENS_DATABASE` and `CIVIC_LENS_REVIEW_OWNER`. Votes have no revision backfill.
+
+Run order for every kind: `db migrate`, then `backfill`, then `verify`. Run `backfill` again until `verify` exits 0. A stuck row keeps `verify` at 1, so fix the cause before you run `backfill` again.
+
+`backfill <limit>` moves at most `limit` legacy revisions. It walks the table in key order in batches of 25. Each batch is one short transaction that holds the review lock of the kind. For each row it writes the columns and the child rows, reads the row back inside its savepoint, rebuilds the revision, and compares it to the stored JSON. A row that differs rolls back and is skipped with `RebuildMismatch`. A skipped row keeps its earlier columns and children. Completed rows are skipped on a rerun, so a repeat is safe. The command prints `examined`, `moved`, `skipped`, `skippedByReason`, and the first 50 skipped revision keys and reasons. The reasons are `UnreadableJson`, `InvalidShape`, `RebuildMismatch`, and `database:<constraint>`. The exit code is 1 when any row was skipped. Read the record ID and the reason of a row that stays skipped before you go on. The command does not repair it.
+
+`verify` rebuilds every revision from its rows and compares it to its JSON as trees. It writes nothing and takes no lock. It prints `checked`, `legacy`, `mismatched`, and the first 20 mismatches as record ID, revision number, and JSON key names. It never prints text. A revision whose rows cannot be read shows the field name `columns`. No key is allowed to be absent, except for relationships; see [Relationship revision backfill](#relationship-revision-backfill). The exit code is 1 while `legacy` or `mismatched` is above 0.
+
+On production, `deploy` migrates and then restarts the worker and the review host, so the new code runs from the deploy. Every read of the kind fails until the backfill ends, so run `backfill` right after the deploy. For a manual run, start the new code only when `verify` exits 0.
+
+### Action revision backfill
+
+```sh
+dotnet run --no-build --configuration Release --project src/CivicLens.Host -- actions revisions backfill 500
+dotnet run --no-build --configuration Release --project src/CivicLens.Host -- actions revisions verify
+```
+
+`backfill` writes the columns and rebuilds the issue, sponsorship, and citation rows from JSON. Already typed rows keep those values and children. It also moves a revision with no event date, no introduced date, or an unfinished CRS summary derivation (`crs_summary_read = false`). Current writers mark that derivation complete, including a legitimate null body. An unread CRS body uses only the exact pinned extraction and summary version, and a null body is a completed result. A missing introduced date comes from the stored detail page of the candidate of the revision. A detail page with no exact introduced line gives no date, and the row is skipped with `RebuildMismatch`. Until a row has its date, its bill stays public and its pages print no introduction date. The read-back also checks that the body and the marker equal the computed values. It reuses the computed body and does not read the extraction again.
+
+`verify` reports an unfinished CRS derivation and a revision with no introduced date as `legacy`. It does not derive completed CRS bodies again. The backfill checks them when it writes.
+
+Readers that fail on null columns: the review pages, the queue, the relationship and brief readers, and the redraft skip.
+
+### Executive action revision backfill
 
 ```sh
 dotnet run --no-build --configuration Release --project src/CivicLens.Host -- executive-actions revisions backfill 500
 dotnet run --no-build --configuration Release --project src/CivicLens.Host -- executive-actions revisions verify
 ```
 
-`backfill <limit>` moves at most `limit` legacy revisions. It walks the table in key order in batches of 25. Each batch is one short transaction that holds the executive action review lock. For each row it writes the columns and the fact and notice rows, reads the row back, rebuilds the revision, and compares it to the stored JSON. A row that differs is skipped with `RebuildMismatch`. The output and the exit code are the same as for the [action backfill](#action-revision-backfill). The reasons are `UnreadableJson`, `InvalidShape`, `RebuildMismatch`, and `database:<constraint>`.
-
-`verify` rebuilds every revision from its rows and compares it to its JSON as trees. It writes nothing and takes no lock. The output and the exit code are the same as for the action `verify`. A revision whose rows cannot be read shows the field name `columns`. No key is allowed to be absent.
-
-Run order: `db migrate`, then `backfill`, then `verify`. On production, `deploy` migrates and then restarts the worker and the review host. The new code runs from the deploy. Run `backfill` right after the deploy, because every executive action read fails until it ends. For a manual run, start the new code only when `verify` exits 0. Every reader fails on a row with null columns. Production held 688 revisions when the survey was made.
+`backfill` writes the columns and the fact and notice rows. Every executive action read fails until it ends.
 
 ### Executive action disposition target backfill
+
+The shared procedure above does not apply to this backfill. It always exits 0.
 
 The table `executive_action_revision_disposition_targets` holds the typed Amends and Revokes targets of each revision. Current code writes them with each new revision. Revisions from before the target table existed that hold notes need a backfill. The commands need `CIVIC_LENS_DATABASE` and `CIVIC_LENS_REVIEW_OWNER`.
 
@@ -913,48 +906,39 @@ Run order: `db migrate`, then `backfill`, then `verify`. The public pages and th
 
 ### Statement revision backfill
 
-R-63 step 3 moves old statement revisions into columns and child rows. A revision written by current code already has them. The commands need `CIVIC_LENS_DATABASE` and `CIVIC_LENS_REVIEW_OWNER`.
-
 ```sh
 dotnet run --no-build --configuration Release --project src/CivicLens.Host -- statements revisions backfill 500
 dotnet run --no-build --configuration Release --project src/CivicLens.Host -- statements revisions verify
 ```
 
-`backfill <limit>` moves at most `limit` legacy revisions. It walks the table in key order in batches of 25. Each batch is one short transaction that holds the statement review lock. For each row it writes the columns and the speaker, other speaker, issue, policy area, quotation, and bill number rows. Then it reads the row back, rebuilds the revision, and compares it to the stored JSON. A row that differs is skipped with `RebuildMismatch`. A quotation or date evidence span of another extraction than the candidate has fails a key. The row is then skipped with `database:<constraint>`. The output and the exit code are the same as for the [action backfill](#action-revision-backfill). The reasons are `UnreadableJson`, `InvalidShape`, `RebuildMismatch`, and `database:<constraint>`.
-
-`verify` rebuilds every revision from its rows and compares it to its JSON as trees. It writes nothing and takes no lock. The output and the exit code are the same as for the action `verify`. A revision whose rows cannot be read shows the field name `columns`. No key is allowed to be absent.
-
-Run order: `db migrate`, then `backfill`, then `verify`. On production, `deploy` migrates and then restarts the worker and the review host. The new code runs from the deploy. Run `backfill` right after the deploy, because every statement read fails until it ends. That includes the review pages, the queue, the relationship and brief readers, and the bill mention priority. For a manual run, start the new code only when `verify` exits 0.
+`backfill` writes the columns and the speaker, other speaker, issue, policy area, quotation, and bill number rows. A quotation or date evidence span of another extraction than the candidate has fails a key. The row is then skipped with `database:<constraint>`. Readers that fail on null columns: the review pages, the queue, the relationship and brief readers, and the bill mention priority.
 
 ### Brief revision backfill
-
-R-63 step 3 moves old brief revisions into columns and child rows. A revision written by current code already has them. The commands need `CIVIC_LENS_DATABASE` and `CIVIC_LENS_REVIEW_OWNER`.
 
 ```sh
 dotnet run --no-build --configuration Release --project src/CivicLens.Host -- brief revisions backfill 500
 dotnet run --no-build --configuration Release --project src/CivicLens.Host -- brief revisions verify
 ```
 
-`backfill <limit>` moves at most `limit` legacy revisions. It walks the table in key order in batches of 25. Each batch is one short transaction that holds the brief review lock. For each row it writes the columns and the citation, paragraph, and paragraph citation rows, reads the row back, rebuilds the revision, and compares it to the stored JSON. A row that differs is skipped with `RebuildMismatch`. A citation of a revision that is not stored is skipped with `database:` and the name of the foreign key. The output and the exit code are the same as for the [action backfill](#action-revision-backfill). The reasons are `UnreadableJson`, `InvalidShape`, `RebuildMismatch`, and `database:<constraint>`.
-
-`verify` rebuilds every revision from its rows and compares it to its JSON as trees. It writes nothing and takes no lock. The output and the exit code are the same as for the action `verify`. A revision whose rows cannot be read shows the field name `columns`. No key is allowed to be absent.
-
-Run order: `db migrate`, then `backfill`, then `verify`. On production, `deploy` migrates and then restarts the worker and the review host. Run `backfill` right after the deploy, because every brief read fails until it ends. Production held 1 brief revision when the survey was made.
+`backfill` writes the columns and the citation, paragraph, and paragraph citation rows. A citation of a revision that is not stored is skipped with `database:` and the name of the foreign key. Every brief read fails until it ends.
 
 ### Document change revision backfill
-
-R-63 step 3 moves old document change revisions into columns and child rows. A revision written by current code already has them. The commands need `CIVIC_LENS_DATABASE` and `CIVIC_LENS_REVIEW_OWNER`.
 
 ```sh
 dotnet run --no-build --configuration Release --project src/CivicLens.Host -- document-changes revisions backfill 500
 dotnet run --no-build --configuration Release --project src/CivicLens.Host -- document-changes revisions verify
 ```
 
-`backfill <limit>` moves at most `limit` legacy revisions. It walks the table in key order in batches of 25. Each batch is one short transaction that holds the document change review lock. For each row it writes the columns and the official, issue, and citation rows, reads the row back, rebuilds the revision, and compares it to the stored JSON. A row that differs is skipped with `RebuildMismatch`. The output and the exit code are the same as for the [action backfill](#action-revision-backfill). The reasons are `UnreadableJson`, `InvalidShape`, `RebuildMismatch`, and `database:<constraint>`.
+`backfill` writes the columns and the official, issue, and citation rows. Readers that fail on null columns: the review pages, the activity feed, the approved record search, and the weekly brief reader.
 
-`verify` rebuilds every revision from its rows and compares it to its JSON as trees. It writes nothing and takes no lock. The output and the exit code are the same as for the action `verify`. A revision whose rows cannot be read shows the field name `columns`. No key is allowed to be absent.
+### Relationship revision backfill
 
-Run order: `db migrate`, then `backfill`, then `verify`. On production, `deploy` migrates and then restarts the worker and the review host. The new code runs from the deploy. Run `backfill` right after the deploy, because every document change read fails until it ends. That includes the review pages, the activity feed, the approved record search, and the weekly brief reader. For a manual run, start the new code only when `verify` exits 0.
+```sh
+dotnet run --no-build --configuration Release --project src/CivicLens.Host -- relationships revisions backfill 500
+dotnet run --no-build --configuration Release --project src/CivicLens.Host -- relationships revisions verify
+```
+
+`backfill` writes the columns only, and `verify` rebuilds each revision from its columns. `verify` lets `targetPassageSpan`, `targetRole`, and `speakerOrigin` be absent when they are null. A cited statement, action, or vote revision that is not stored gives a `database:` reason. Every relationship read fails until it ends. The stale check does not requeue a pair whose revision still has null columns. It runs in `relationships draft refresh` and after each review decision (`AfterDecisionHooks`), so run `backfill` before both.
 
 ## Relationship drafting
 
@@ -979,21 +963,6 @@ dotnet run --no-build --configuration Release --project src/CivicLens.Host -- re
 
 `status` prints one JSON object. Its `queue` field holds the daily limit, any pause, `chargedToday`, and `counts` for each outcome. Its `statementsWithoutCongress` field is the number of approved statements that name a bill number and have no date, or a date before 1935. Code skips their bill numbers, so set the date on the statement to pair it by number. `list` takes `drafted`, `unchanged`, `none`, `unmatched`, `pending`, or `failed`, and a limit up to 500 (default 100). `requeue` moves Failed and no other rows back to Pending. `refresh` prints `{"pairs":N}`, the number of pairs it found, and it is safe to repeat. A paused or waiting stage follows the same table as document-change drafting: fix the key or the credit and restart the worker, or wait for the next UTC day.
 
-### Relationship revision backfill
-
-R-63 step 3 moves old relationship revisions into columns. A revision written by current code already has them. The commands need `CIVIC_LENS_DATABASE` and `CIVIC_LENS_REVIEW_OWNER`.
-
-```sh
-dotnet run --no-build --configuration Release --project src/CivicLens.Host -- relationships revisions backfill 500
-dotnet run --no-build --configuration Release --project src/CivicLens.Host -- relationships revisions verify
-```
-
-`backfill <limit>` moves at most `limit` legacy revisions. It walks the table in key order in batches of 25. Each batch is one short transaction that holds the relationship review lock. For each row it writes the columns, reads the row back, rebuilds the revision, and compares it to the stored JSON. A row that differs is skipped with `RebuildMismatch`. The output and the exit code are the same as for the [action backfill](#action-revision-backfill). The reasons are `UnreadableJson`, `InvalidShape`, `RebuildMismatch`, and `database:<constraint>`. A cited statement, action, or vote revision that is not stored gives a `database:` reason.
-
-`verify` rebuilds every revision from its columns and compares it to its JSON as trees. It writes nothing and takes no lock. The output and the exit code are the same as for the action `verify`. A revision whose columns cannot be read shows the field name `columns`.
-
-Run order: `db migrate`, then `backfill`, then `verify`. On production, `deploy` migrates and then restarts the worker and the review host. Run `backfill` right after the deploy, because every relationship read fails until it ends. Production held 2 relationship revisions when the survey was made. The stale check does not requeue a pair whose revision still has null columns. It runs in `relationships draft refresh` and after each review decision (`AfterDecisionHooks`), so run `backfill` before both.
-
 ### Relationship retrieval replay
 
 The command replays the lexical retrieval baseline of the Connected Records pilot over a folder of pinned inputs. It needs no database and no key, and it calls no model. [Statements](architecture/statements.md#relationship-retrieval-baseline) holds the method.
@@ -1008,7 +977,7 @@ The command checks every pinned file first and refuses with exit code 1 on a mis
 
 ## Brief drafting
 
-The `worker` command drafts one weekly brief for each closed week. [Briefs](architecture/briefs.md) holds the rules. A week runs from Monday 00:00 to the next Monday 00:00 in New York time. The brief covers the records that releases published in that week. Brief drafting runs when both required variables below are set in the worker's protected environment. A limit without `ANTHROPIC_API_KEY` stops the worker with exit code 2. The names of the officials come from the collection configuration of the worker.
+The `worker` command drafts one weekly brief for each closed week. [Briefs](architecture/briefs.md) holds the rules. The brief covers the records that releases published in that week. Brief drafting runs when both required variables below are set in the worker's protected environment. A limit without `ANTHROPIC_API_KEY` stops the worker with exit code 2. The names of the officials come from the collection configuration of the worker.
 
 | Variable | Meaning |
 |---|---|
@@ -1016,7 +985,7 @@ The `worker` command drafts one weekly brief for each closed week. [Briefs](arch
 | `CIVIC_LENS_BRIEF_DRAFTING_DAILY_TOKENS` | Daily token limit for brief drafting calls, per UTC day. It is separate from the other limits. |
 | `CIVIC_LENS_ANALYSIS_CONCURRENCY` | Optional number of calls at the same time, shared with the other stages (default 2, 1 to 4) |
 
-Drafting uses Claude Sonnet 5.5. The first run with the limit set stores its Monday as the first brief week. The worker queues each closed week from then on, and a wakeup at each Monday boundary queues the week that just closed. The worker never queues a week before the first brief week. A week with no new records makes no call and no brief.
+Drafting uses Claude Sonnet 5.5. The first run with the limit set stores its Monday as the first brief week. The worker never queues an earlier week, but `brief redraft` can.
 
 The command below needs `CIVIC_LENS_DATABASE` and `CIVIC_LENS_REVIEW_OWNER`.
 
@@ -1024,7 +993,7 @@ The command below needs `CIVIC_LENS_DATABASE` and `CIVIC_LENS_REVIEW_OWNER`.
 dotnet run --no-build --configuration Release --project src/CivicLens.Host -- brief redraft --week 2026-10-05
 ```
 
-`redraft` queues the week if it has no entry. It moves a Succeeded, Blocked, or Failed entry back to Pending. It also works for a week before the first brief week. The date must be a Monday, and the week must have ended. The command prints `{"requeued":1}` when it queued or moved the entry, and `{"requeued":0}` when the entry is already Pending, Running, or waiting. The step settles as `unchanged` when the records of the week and their revisions in the active release have not changed since the last brief; see [staleness](architecture/briefs.md#staleness). A paused or waiting stage follows the same table as document-change drafting: fix the key or the credit and restart the worker, or wait for the next UTC day.
+`redraft` queues the week if it has no entry. It moves a Succeeded, Blocked, or Failed entry back to Pending. It also works for a week before the first brief week. The date must be a Monday, and the week must have ended. The command prints `{"requeued":1}` when it queued or moved the entry, and `{"requeued":0}` when the entry is already Pending, Running, or waiting. A paused or waiting stage follows the same table as document-change drafting: fix the key or the credit and restart the worker, or wait for the next UTC day.
 
 The [live test](#verification) for brief drafting sends one paid request.
 
@@ -1125,8 +1094,6 @@ To list the published records that cannot move on, run `releases blocked`. It pr
 
 To fill the new fields of carried vote and action entries, add `--rewrite-entries`. The option itself adds no record. It keeps the release history, the withdrawals, and the first publication date of each record. On a commit conflict, run the same command again. A stop that names a record kind and ID does not clear on a retry. Compare that record file with its manifest entry, and send the message to the developer. Do not publish around it. Stop the worker before every rewrite publish with `sudo deploy/scripts/compose.sh stop worker`, and start it after the command ends with `sudo deploy/scripts/compose.sh start worker`. A worker publish that commits while a rewrite runs makes the rewrite conflict, so a rewrite can lose that race. If a conflict happens anyway, run the command again. See the [publication limits](architecture/publication.md#limits-and-planned-work). The option rebuilds the carried action entries and the stored entry rows. The publish reads the record file of each carried vote and action and builds its manifest entry again. It adds `yeaCount`, `nayCount`, `alignment`, `chamber`, `voteKind`, `congress`, `cosponsorIds`, and the `billLine` of an action. It checks each record file and stops with an error that names the record when the file is invalid or when its entry differs in any other field. It changes no other entry field. It keeps the record files linked and writes none of them again. A withdrawn record stays withdrawn. The option adds no record, and it needs an active release. It reads one file for each carried vote and action. On a failure, run the same command again.
 
-In the deploy that ships the vote kind and Congress fields, run `releases publish <idempotency-key> --rewrite-entries` once. Carried vote entries then get both fields. Until then they have neither, and no reader guesses them.
-
 You may retry a failed rewrite with the same key. A run that fails before the commit commits nothing. A run that fails after the commit, in the serve or prune step, replays the commit and serves the release. A run that overlaps a worker publish fails at the commit with a conflict message and exit code 1, and commits nothing. Run it again with the same key. After a success, use a new idempotency key for the next rewrite.
 
 After `releases activate` of a release older than a rewrite, run `--rewrite-entries` again. Use a new key each time, because the same key and payload replay the old result with no rewrite. A key used before `--rewrite-officials` was removed does not replay, so use a new key for every publish.
@@ -1138,8 +1105,6 @@ sudo deploy/scripts/compose.sh run --rm cli releases publish <idempotency-key> -
 ```
 
 The rewrite needs a stored entry row for every carried action, and a missing row stops it. So do these steps in this order. Deploy. Run the [entries backfill](#entries-backfill) until it exits with 0 and `openRangesWithoutRow` is 0. Run the rewrite publish, which fills the bill line of the rows of the open ranges at once. Then run `releases entries verify`. The backfill creates the rows that are still missing. Rows of closed ranges from before the line keep a null line. `public_api.bills` and the bills routes show a null `bill_line` for a row until it is filled. A first sentence over 200 characters gives no line, so such a row keeps a null line. A stored line that ends with `…` is a line that earlier code cut. Do not rewrite it. The views show null for it.
-
-Every publish now reads all release vote revisions. Before the deploy, run `votes revisions verify` and expect exit code 0. One vote revision that is not stored or not backfilled stops every publish.
 
 ### First publication backfill
 
@@ -1700,7 +1665,7 @@ Use this order when a deploy also needs backfills. Each step links to the sectio
 2. Deploy the commit SHA. `deploy` runs `update.sh`, which pulls the images, stops the worker and the review host, runs `db migrate`, runs `releases columns backfill`, and then starts every service again, the worker included. It then runs `check-live.sh`. The worker is therefore running after this step.
 3. Owner: stop the worker before the backfills. Run `sudo deploy/scripts/compose.sh stop worker`.
 4. Owner, only when `operator-command.sh` gained commands: install the operator access again; see [Operator access](#operator-access). The agent cannot run a command that is not yet installed.
-5. Run each revisions backfill, then its verify, one kind at a time: [action](#action-revision-backfill), [executive action](#executive-action-revision-backfill), [statement](#statement-revision-backfill), [brief](#brief-revision-backfill), [document change](#document-change-revision-backfill), and [relationship](#relationship-revision-backfill). Run a backfill again until its verify passes.
+5. Run each [revisions backfill](#revision-backfills), then its verify, one kind at a time: action, executive action, statement, brief, document change, and relationship. Run a backfill again until its verify passes.
 6. Run the [first publication backfill](#first-publication-backfill), and then the [entries backfill](#entries-backfill).
 7. When the release format changed, run a rewrite publish with the options that the change needs; see [Publish a release](#publish-a-release).
 8. Run [entries verify](#entries-verify) and read the result for the newest release first.
