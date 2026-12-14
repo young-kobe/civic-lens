@@ -2,23 +2,24 @@ using System.Collections.Immutable;
 
 namespace CivicLens.Application.Relationships;
 
-/// <summary>The lexical baseline of the Connected Records pilot, ported from <c>retrieval()</c> in <c>text-trials.py</c>. It ranks passages dated on or before the
-/// cutoff of a case by BM25, then joins the votes on the bill of the best section.</summary>
+/// <summary>The lexical retrieval of the Connected Records pilot in two stages. Stage 1 anchors a case to at most <see cref="BillAnchors.MaxAnchors"/> bills. Stage 2 ranks
+/// by BM25 the passages of those bills dated on or before the cutoff, then joins the votes on the bill of the best section. A case with no anchor has no candidates.</summary>
 public sealed class LexicalRetrieval(RetrievalCorpus corpus, RetrievalCaseSet cases)
 {
-    /// <summary>Names the tokenizer, the stemmer, the scorer, the section windows and the join. Change it when any of them changes.</summary>
-    public const string RetrievalMethodVersion = "lexical-bm25-fts5-porter-v2";
+    /// <summary>Names the tokenizer, the stemmer, the scorer, the section windows, the anchoring and the join. Change it when any of them changes.
+    /// Version v3 replaced the flat ranking of all passages by anchoring on bill numbers and bill titles.</summary>
+    public const string RetrievalMethodVersion = "lexical-bm25-anchored-v3";
 
     private const int SectionsBeforeVotes = 2;
 
-    private readonly Dictionary<DateOnly, Bm25Index> indexes = [];
+    private readonly BillAnchors anchors = new(corpus);
 
     public ImmutableArray<RetrievalResult> RetrieveAll() => [.. cases.Cases.Select(Retrieve)];
 
     public RetrievalResult Retrieve(RetrievalCase retrievalCase)
     {
         RequireEligibleGold(retrievalCase);
-        var ranked = IndexAsOf(retrievalCase.Cutoff).Rank(LexicalTerms.OfQuery(retrievalCase.Quote));
+        var ranked = RankWithinAnchors(retrievalCase);
         var sections = ranked.Where(IsSection).Take(SectionsBeforeVotes).ToList();
         var votes = sections.Count == 0 ? [] : VotesOnBillOf(sections[0], retrievalCase.Cutoff, ranked);
         return new RetrievalResult(retrievalCase, [.. ranked], [.. sections.Concat(votes).Concat(ranked).Distinct(StringComparer.Ordinal)]);
@@ -26,12 +27,12 @@ public sealed class LexicalRetrieval(RetrievalCorpus corpus, RetrievalCaseSet ca
 
     private static bool IsSection(string id) => id.Contains('/', StringComparison.Ordinal);
 
-    private Bm25Index IndexAsOf(DateOnly cutoff)
+    private IReadOnlyList<string> RankWithinAnchors(RetrievalCase retrievalCase)
     {
-        if (indexes.TryGetValue(cutoff, out var index)) return index;
-        index = new Bm25Index(corpus.Passages.Where(passage => corpus.TryGetDate(passage.Id, out var date) && date <= cutoff));
-        indexes[cutoff] = index;
-        return index;
+        var anchored = anchors.Find(retrievalCase).ToHashSet(StringComparer.Ordinal);
+        if (anchored.Count == 0) return [];
+        var searched = corpus.Passages.Where(passage => anchored.Contains(corpus.BillOf(passage.Id)) && corpus.TryGetDate(passage.Id, out var date) && date <= retrievalCase.Cutoff);
+        return new Bm25Index(searched).Rank(LexicalTerms.OfQuery(retrievalCase.Quote));
     }
 
     private void RequireEligibleGold(RetrievalCase retrievalCase)

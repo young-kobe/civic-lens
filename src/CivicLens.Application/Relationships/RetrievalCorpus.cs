@@ -1,6 +1,6 @@
 namespace CivicLens.Application.Relationships;
 
-/// <summary>Every searchable passage of a bundle, with the date and the bill of each id. A bill section becomes windows of 120 words at a stride of 100.
+/// <summary>Every searchable passage of a bundle, with the date and the bill of each id, and the bills of the metadata file. A bill section becomes windows of 120 words at a stride of 100.
 /// A vote becomes one passage.</summary>
 public sealed class RetrievalCorpus
 {
@@ -17,13 +17,17 @@ public sealed class RetrievalCorpus
 
     public IReadOnlyList<RetrievalPassage> Passages => passages;
 
+    public IReadOnlyList<BillRecord> Bills { get; private init; } = [];
+
     public bool TryGetDate(string id, out DateOnly date) => dates.TryGetValue(id, out date);
 
     public string BillOf(string id) => bills[id];
 
     public static RetrievalCorpus Build(RetrievalBundle bundle)
     {
-        var corpus = new RetrievalCorpus();
+        var metadata = bundle.Documents.TryGetValue(BillMetadataFile.Name, out var content) ? content
+            : throw new RetrievalBundleException($"The bundle has no {BillMetadataFile.Name}.");
+        var corpus = new RetrievalCorpus { Bills = BillMetadataFile.Read(metadata) };
         foreach (var edition in bundle.Cases.Editions) corpus.AddEdition(edition, bundle.Documents[$"{edition.Key}.xml"]);
         foreach (var vote in bundle.Cases.Votes) corpus.AddVote(vote, bundle.Documents[$"{vote.Key}.xml"]);
         return corpus;

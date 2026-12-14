@@ -42,7 +42,8 @@ public sealed class CandidateSetDigestTests
         var documents = new Dictionary<string, byte[]>
         {
             [$"{LexicalRetrievalTests.Edition}.xml"] = LexicalRetrievalTests.Bytes($"<bill><legis-body>{sections}</legis-body></bill>"),
-            ["roll7.xml"] = LexicalRetrievalTests.Senate("S. 5", "pelican amendment")
+            ["roll7.xml"] = LexicalRetrievalTests.Senate("S. 5", "pelican amendment"),
+            [BillMetadataFile.Name] = LexicalRetrievalTests.BillTexts("119|s|5|2025-01-10|Pelican Act")
         };
         var cases = new RetrievalCaseSet([retrievalCase], [new DatedDocument(LexicalRetrievalTests.Edition, Cutoff)], [new DatedDocument("roll7", Cutoff)]);
         var bundle = new RetrievalBundle(new string('a', 64), new string('b', 64), cases, documents);

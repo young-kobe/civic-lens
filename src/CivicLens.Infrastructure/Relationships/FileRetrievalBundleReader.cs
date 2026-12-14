@@ -4,7 +4,7 @@ using CivicLens.Application.Relationships;
 
 namespace CivicLens.Infrastructure.Relationships;
 
-/// <summary>Reads a bundle folder: the files that <c>inputs.py</c> downloads, plus <c>sources.json</c> and <c>cases.json</c> copied beside them. It checks every pinned file the
+/// <summary>Reads a bundle folder: the files that <c>inputs.py</c> downloads, the private bill metadata file, plus <c>sources.json</c> and <c>cases.json</c> copied beside them. It checks every pinned file the
 /// way <c>inputs.py check</c> does, and refuses on a missing file or any mismatch.</summary>
 public sealed class FileRetrievalBundleReader : IRetrievalBundleReader
 {
@@ -20,7 +20,7 @@ public sealed class FileRetrievalBundleReader : IRetrievalBundleReader
         var sources = PinnedSources.Parse(manifestBytes);
         var cases = RetrievalCaseFile.Parse(casesBytes);
         RequireAllPresent(directory, sources);
-        var needed = RequirePinned(cases.DocumentFiles.ToHashSet(StringComparer.Ordinal), sources);
+        var needed = RequirePinned([.. cases.DocumentFiles, BillMetadataFile.Name], sources);
         var documents = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         foreach (var source in sources.Sources)
         {
@@ -45,11 +45,12 @@ public sealed class FileRetrievalBundleReader : IRetrievalBundleReader
             throw new RetrievalBundleException($"Missing {missing.Count} pinned bundle files in {directory}: {string.Join(", ", missing.Take(MissingFilesShown))}.");
     }
 
-    private static HashSet<string> RequirePinned(HashSet<string> files, PinnedSources sources)
+    private static HashSet<string> RequirePinned(IEnumerable<string> names, PinnedSources sources)
     {
+        var files = names.ToHashSet(StringComparer.Ordinal);
         var unpinned = files.Except(sources.Sources.Select(source => source.Key), StringComparer.Ordinal).ToList();
         return unpinned.Count == 0 ? files
-            : throw new RetrievalBundleException($"The cases name files that the manifest does not pin: {string.Join(", ", unpinned)}.");
+            : throw new RetrievalBundleException($"The cases or the bill stage name files that the manifest does not pin: {string.Join(", ", unpinned)}.");
     }
 
     /// <summary>Checks one source as <c>inputs.py check</c> does: by its quoted paragraphs when it has a paragraph pin, otherwise by the digest of its bytes.
