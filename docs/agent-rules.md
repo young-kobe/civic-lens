@@ -45,6 +45,11 @@ These rules apply to each coding agent in this repository, in addition to AGENTS
 
 Write commits, docs, and comments in ASD-STE100 Simplified Technical English. Use the active voice and short sentences. Do not use em or en dashes.
 
+- Put commands, environment variables, and recovery steps in `docs/operations.md`. Feature docs hold behavior.
+- Keep each rule and its ID in a feature doc. Remove decision dates and rejected options. Git holds history.
+- Keep a measurement only when an open roadmap item depends on it. Delete measurement logs.
+- Let generated schema files own column and table lists. Docs keep the rule, its enforcer, and its test.
+
 ## Limits
 
 - Cloud agents get no secrets and no access to production systems.
