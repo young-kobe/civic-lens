@@ -21,6 +21,7 @@ internal static class ReleaseOfficialCoverage
          ORDER BY o.official_id
         """;
 
+    // The filter on j.source_id lets the planner start from the partial index ix_collection_jobs_root_source_created, because collection_attempts has no source index for every outcome.
     private const string ReadAttemptSummarySql = """
         SELECT a.source_id AS "SourceId",
                max(a.observed_at_utc_ticks) FILTER (WHERE a.outcome IN ('captured', 'notModified')) AS "LastSuccessTicks",
@@ -29,7 +30,7 @@ internal static class ReleaseOfficialCoverage
           FROM collection_attempts a
           JOIN collection_job_attempts ja ON ja.attempt_id = a.attempt_id
           JOIN collection_jobs j ON j.job_id = ja.job_id AND j.is_root
-         WHERE a.source_id = ANY({0}::text[])
+         WHERE j.source_id = ANY({0}::text[]) AND a.source_id = ANY({0}::text[])
          GROUP BY a.source_id
         """;
 
