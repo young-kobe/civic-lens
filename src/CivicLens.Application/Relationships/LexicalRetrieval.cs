@@ -7,7 +7,7 @@ namespace CivicLens.Application.Relationships;
 public sealed class LexicalRetrieval(RetrievalCorpus corpus, RetrievalCaseSet cases)
 {
     /// <summary>Names the tokenizer, the stemmer, the scorer, the section windows and the join. Change it when any of them changes.</summary>
-    public const string RetrievalMethodVersion = "lexical-bm25-fts5-porter-v1";
+    public const string RetrievalMethodVersion = "lexical-bm25-fts5-porter-v2";
 
     private const int SectionsBeforeVotes = 2;
 
