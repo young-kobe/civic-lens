@@ -122,7 +122,7 @@ public sealed class LexicalRetrievalTests
     }
 
     [Fact]
-    public void TheResultCarriesTheAnchorsInTheOrderThatStageTwoSearched()
+    public void TheResultCarriesExactlyTheAnchorsThatStageTwoSearchedInTheOrderOfStageOne()
     {
         var retrievalCase = Case("order", "2025-01-20", "S. 9 unique pelican", gold: []);
         var bundle = Bundle(Cases([retrievalCase]));
@@ -130,9 +130,8 @@ public sealed class LexicalRetrievalTests
         var result = new LexicalRetrieval(RetrievalCorpus.Build(bundle), bundle.Cases).Retrieve(retrievalCase);
 
         Assert.Equal([new BillAnchor("119s9", BillAnchorSource.NamedBill), new BillAnchor("119s5", BillAnchorSource.TitleMatch)], [.. result.Anchors]);
-        Assert.Equal([.. result.Anchors], [.. new BillAnchors(RetrievalCorpus.Build(bundle)).Find(retrievalCase)]);
-        Assert.NotEmpty(result.Bm25);
-        Assert.All(result.Bm25, id => Assert.Contains(RetrievalCorpus.Build(bundle).BillOf(id), result.Anchors.Select(anchor => anchor.Key)));
+        var corpus = RetrievalCorpus.Build(bundle);
+        Assert.Equal(result.Anchors.Select(anchor => anchor.Key).Order(StringComparer.Ordinal), result.Bm25.Select(corpus.BillOf).Distinct().Order(StringComparer.Ordinal));
     }
 
     [Fact]

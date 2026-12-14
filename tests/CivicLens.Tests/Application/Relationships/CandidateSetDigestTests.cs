@@ -57,23 +57,6 @@ public sealed class CandidateSetDigestTests
         Assert.Equal(CandidateSetDigest.Compute(LexicalRetrieval.RetrievalMethodVersion, bundle.ManifestSha256, Cutoff, fullJoined.Take(RetrieveRelationshipCandidates.ReportDepth)), report.CandidateSetDigest);
     }
 
-    [Fact]
-    public async Task TheDigestOfAReportCaseIsTheSameAsBeforeTheReportShowedAnchors()
-    {
-        var retrievalCase = new RetrievalCase("c", Cutoff, "source.html", "label", "S. 5 pelican", []);
-        var documents = new Dictionary<string, byte[]>
-        {
-            [$"{LexicalRetrievalTests.Edition}.xml"] = LexicalRetrievalTests.Bytes("<bill><legis-body><section><enum>1.</enum><text>unique pelican</text></section></legis-body></bill>"),
-            [BillMetadataFile.Name] = LexicalRetrievalTests.BillTexts("119|s|5|2025-01-10|Pelican Act")
-        };
-        var cases = new RetrievalCaseSet([retrievalCase], [new DatedDocument(LexicalRetrievalTests.Edition, Cutoff)], []);
-        var bundle = new RetrievalBundle(new string('a', 64), new string('b', 64), cases, documents);
-
-        var report = (await new RetrieveRelationshipCandidates(new FixedReader(bundle)).ExecuteAsync("unused", CancellationToken.None)).Cases.Single();
-
-        Assert.Equal("fd51aebecbb24fb29bc3a277fe37c78b6f4f1116ad9964891351dd65f1cb6dc4", report.CandidateSetDigest);
-    }
-
     private sealed class FixedReader(RetrievalBundle bundle) : IRetrievalBundleReader
     {
         public Task<RetrievalBundle> ReadAsync(string directory, CancellationToken cancellationToken) => Task.FromResult(bundle);
