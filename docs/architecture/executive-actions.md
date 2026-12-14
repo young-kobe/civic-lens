@@ -168,7 +168,7 @@ The review page at `/Review/ExecutiveActions/{id}` shows the facts, their quotes
 
 The release holds the record file and a page for each record. The headline is the title. The page links to the Federal Register page. The President page, the all records list, and search list the record. See [publication](publication.md#release-content).
 
-The record file holds the summary of the current revision as `summary`: its origin, the cut flag, and 2 or 3 sentences. Each sentence has a citation with the exact quote. The extraction of the body text is a source of the record. A record with no summary has no `summary` field. `ExecutiveActionReviewStore.GetForPublicationAsync` checks the binding with `ExecutiveSummaryTexts.RequireBoundAsync` for the whole batch before it returns.
+The record file holds the summary of the current revision as `summary`: its origin, the cut flag, and 2 or 3 sentences. Each sentence has a citation with the exact quote. The extraction of the body text is a source of the record. A record with no summary has no `summary` field. `PostgresExecutiveActionReviewStore.GetForPublicationAsync` checks the binding with `ExecutiveSummaryTexts.RequireBoundAsync` for the whole batch before it returns.
 
 The view `public_api.executive_action_summaries` has one row for each active revision that has a summary. Its columns are `text_origin`, `label`, and `cut`. The `label` is set only for the origin Model. The view `public_api.executive_action_summary_sentences` holds the sentences in position order, and only for the origin Model. The server page reads both with the record in one statement.
 
