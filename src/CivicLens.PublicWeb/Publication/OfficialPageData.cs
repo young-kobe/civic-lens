@@ -16,6 +16,8 @@ public sealed record OfficialPageData(
     public PublishedOfficeTerm[] Terms { get; init; } = [];
     /// <summary>The official's own website, a valid https address from the release names, or null when the release holds none.</summary>
     public string? Website { get; init; }
+    /// <summary>Statement source coverage snapshot for this official in this release, or null for releases before coverage snapshots existed.</summary>
+    public OfficialCoverageData? Coverage { get; init; }
     public OfficialAttendanceData[] Attendance { get; init; } = [];
     public OfficialPartyLineData[] PartyLines { get; init; } = [];
     public int? BillsCongress { get; init; }

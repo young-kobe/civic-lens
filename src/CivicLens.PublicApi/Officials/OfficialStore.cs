@@ -46,6 +46,11 @@ public sealed class OfficialStore(NpgsqlDataSource views)
 
     private const string ExecutiveActionBaseSql = "SELECT count(*) FROM public_api.active_records WHERE kind = 'executiveAction'";
 
+    private const string CoverageSql = """
+        SELECT status, source_count, last_captured_on, published_statements
+          FROM public_api.official_coverage WHERE official_id = @id
+        """;
+
     /// <summary>Reads one page. Null means that no release is active. The caller compares the release of the page with the release of the cursor.</summary>
     public async Task<OfficialPage?> ListAsync(OfficialRequest request, CancellationToken cancellationToken)
     {
@@ -98,7 +103,19 @@ public sealed class OfficialStore(NpgsqlDataSource views)
         var bills = activity?.Bills;
         var issues = activity?.Issues;
         var executive = official.Kind == PublishedOfficeKind.Executive ? await ReadExecutiveActionsAsync(connection, transaction, officialId, cancellationToken) : null;
-        return (new(release, official, OfficialScopes.RecordCount, terms, congress, missed, partyLines, bills, issues, executive), publishedAtUtcTicks);
+        var coverage = await ReadCoverageAsync(connection, transaction, officialId, cancellationToken);
+        return (new(release, official, OfficialScopes.RecordCount, terms, congress, missed, partyLines, bills, issues, executive, coverage), publishedAtUtcTicks);
+    }
+
+    private static async Task<OfficialCoverage?> ReadCoverageAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string officialId, CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(CoverageSql, connection, transaction);
+        command.Parameters.AddWithValue("id", officialId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken)) return null;
+        if (!Enum.TryParse<PublishedSourceCoverageStatus>(reader.GetString(0), ignoreCase: false, out var status))
+            throw new InvalidDataException("The official coverage view holds an unknown status.");
+        return new(status, reader.GetInt32(1), ViewColumns.Date(reader, 2), reader.GetInt32(3));
     }
 
     // The view is read once. The CTE feeds both the count of the whole release and the filtered page.

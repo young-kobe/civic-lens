@@ -486,6 +486,12 @@ official_attendance held
 official_attendance missed
 official_attendance first_voted_on
 official_attendance last_voted_on
+official_coverage release_number
+official_coverage official_id
+official_coverage status
+official_coverage source_count
+official_coverage last_captured_on
+official_coverage published_statements
 official_party_lines official_id
 official_party_lines chamber
 official_party_lines congress

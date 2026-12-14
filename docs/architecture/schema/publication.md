@@ -275,6 +275,16 @@ END
 - check ck_release_official_bill_counts_sponsored: sponsored >= 0
 - index ix_release_official_bill_counts_release_official (release_number, official_id)
 
+## release_official_coverage
+
+- pk (release_number, official_id)
+- fk (release_number) -> publication_releases (release_number) on delete restrict
+- cols release_number integer, official_id varchar(256), status varchar(24), source_count integer, last_captured_on date null, published_statements integer
+- check ck_release_official_coverage_counts: source_count >= 0 AND published_statements >= 0
+- check ck_release_official_coverage_no_source: status <> 'NoSource' OR source_count = 0 AND last_captured_on IS NULL
+- check ck_release_official_coverage_official_id: length(btrim(official_id)) > 0
+- check ck_release_official_coverage_status: status in ('Active', 'Degraded', 'Unavailable', 'NoSource')
+
 ## release_official_record_counts
 
 - pk (release_number, official_id)

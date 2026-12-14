@@ -28,6 +28,7 @@ public static class PublicationProtocol
     public const string BillStatusPath = "bill-status.json";
     public const string OfficialsPagePath = "officials.html";
     public const string AboutPagePath = "about.html";
+    public const string SourcesPagePath = "sources.html";
     public const string GlossaryPagePath = "glossary.html";
     public const string VoteKindsPagePath = "vote-kinds.html";
     /// <summary>The old Compare page. It redirects to <see cref="YourMembersPath"/>.</summary>

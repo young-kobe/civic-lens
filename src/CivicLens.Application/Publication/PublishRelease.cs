@@ -111,7 +111,8 @@ public sealed class PublishRelease
             VoteBills = released.VoteBills,
             BillHistories = [.. histories.Select(input => new BillHistoryBinding(input.RecordId,
                 input.History!.DetailJobId, input.History.ProjectionVersion))],
-            CorrectionHistories = correctionHistories
+            CorrectionHistories = correctionHistories,
+            OfficialStatementSources = officials.StatementSources(DateOnly.FromDateTime(now.UtcDateTime))
         };
         var summary = await CommitAsync(actor, commit, request.IdempotencyKey, payloadHash, cancellationToken);
         await ServeActiveReleaseAsync(cancellationToken);

@@ -20,5 +20,7 @@ public static class OfficialEndpoints
             id.Length <= CivicLens.Publication.Contracts.PublishedRecordEntry.MaximumFilterValueLength && await officials.FindAsync(id, cancellationToken) is { } official
                 ? ApiResults.Json(official)
                 : ApiResults.RecordNotFound()));
+        v1.MapGet("/sources/coverage", (SourceCoverageStore coverage, CancellationToken cancellationToken) => ApiResults.GuardAsync(async () =>
+            await coverage.ReadAsync(cancellationToken) is { } data ? ApiResults.Json(data) : ApiResults.NoRelease()));
     }
 }

@@ -2,6 +2,7 @@ using CivicLens.PublicApi.Briefs;
 using CivicLens.PublicApi.Home;
 using CivicLens.PublicApi.Http;
 using CivicLens.PublicApi.Issues;
+using CivicLens.PublicApi.Officials;
 using CivicLens.PublicWeb.Publication;
 using CivicLens.Publication.Contracts;
 using Microsoft.AspNetCore.Builder;
@@ -27,6 +28,14 @@ public static class FixedPageEndpoints
         routes.MapGet(ServerPageEndpoints.Route(PublicationProtocol.MethodPagePath), (HttpContext context, ServerPageResponder responder, CancellationToken cancellationToken) =>
             ApiResults.GuardAsync(() => responder.RespondAsync<MethodPage>(context, StatusCodes.Status200OK,
                 new Dictionary<string, object?> { [nameof(MethodPage.RootPath)] = rootPath }, cancellationToken)));
+        routes.MapGet(ServerPageEndpoints.Route(PublicationProtocol.SourcesPagePath), (HttpContext context, SourceCoverageStore coverage, ServerPageResponder responder,
+            CancellationToken cancellationToken) => ApiResults.GuardAsync(async () => await coverage.ReadAsync(cancellationToken) is { } data
+                ? await responder.RespondAsync<SourcesCoveragePage>(context, StatusCodes.Status200OK, data.Release, new Dictionary<string, object?>
+                {
+                    [nameof(SourcesCoveragePage.Data)] = data,
+                    [nameof(SourcesCoveragePage.RootPath)] = rootPath
+                }, cancellationToken)
+                : ApiResults.NoRelease()));
         routes.MapGet(ServerPageEndpoints.Route(PublicationProtocol.GlossaryPagePath), (HttpContext context, ServerPageResponder responder, CancellationToken cancellationToken) =>
             ApiResults.GuardAsync(() => responder.RespondAsync<PublishedGlossaryPage>(context, StatusCodes.Status200OK,
                 new Dictionary<string, object?> { [nameof(PublishedGlossaryPage.RootPath)] = rootPath }, cancellationToken)));
