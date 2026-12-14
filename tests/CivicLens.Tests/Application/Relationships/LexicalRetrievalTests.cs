@@ -7,7 +7,7 @@ namespace CivicLens.Tests.Application.Relationships;
 public sealed class LexicalRetrievalTests
 {
     internal const string Edition = "119s5es";
-    internal static readonly DateOnly EditionDate = new(2025, 1, 20);
+    private static readonly DateOnly EditionDate = new(2025, 1, 20);
 
     [Fact]
     public void ASectionBecomesWindowsOf120WordsAtAStrideOf100AndAQuotedBlockStaysInsideItsSection()
