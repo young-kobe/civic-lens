@@ -17,6 +17,7 @@ Binding rules:
 - Write commits, docs and comments in ASD-STE100 Simplified Technical English. No em or en dashes.
 
 Machine limits on a dev machine where other agents may build at the same time:
+- If `aye` is installed, run each heavy `dotnet` command as `aye run dotnet ...`. It applies the limits below and the machine lock.
 - `export PATH=$HOME/.dotnet:$PATH` and `export MSBUILDDISABLENODEREUSE=1`. Build with `-nodeReuse:false`. Never kill MSBuild processes.
 - Focused tests: one `--filter FullyQualifiedName~X` per command, no `|` in a filter.
 - Run the full suite only when the brief allows it. Known flakes: FileReleaseDirectoryTests.Swapping and EvidenceProcessingWorkerTests.ResolvedNotModified; rerun alone first.
