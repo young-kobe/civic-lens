@@ -71,7 +71,7 @@ public sealed class LexicalRetrievalTests
     private static RetrievalCaseSet Cases(RetrievalCase[] cases) => new([.. cases], [new DatedDocument(Edition, EditionDate)],
         [new DatedDocument("roll3", new DateOnly(2025, 1, 15)), new DatedDocument("roll7", EditionDate), new DatedDocument("roll9", new DateOnly(2025, 1, 10)), new DatedDocument("roll11", new DateOnly(2025, 2, 1))]);
 
-    internal static RetrievalBundle Bundle(RetrievalCaseSet cases)
+    private static RetrievalBundle Bundle(RetrievalCaseSet cases)
     {
         var documents = new Dictionary<string, byte[]>
         {
