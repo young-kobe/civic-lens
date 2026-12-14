@@ -71,7 +71,9 @@ public sealed class BillHistoryRulesTests
     [InlineData("Passed/agreed to in House: On agreeing to the resolution Agreed to by voice vote.")]
     [InlineData("Passed/agreed to in House: On agreeing to the resolution, as amended Agreed to by the Yeas and Nays: 220 - 210 (Roll no. 99).")]
     [InlineData("Passed/agreed to in House: On motion to suspend the rules and agree to the resolution Agreed to by voice vote.")]
-    [InlineData("Resolution agreed to in Senate without amendment and with a preamble by Unanimous Consent.")]
+    [InlineData("Resolution agreed to in Senate without amendment by Unanimous Consent. (consideration: CR S1234)")]
+    [InlineData("Passed/agreed to in Senate: Resolution agreed to in Senate without amendment by Unanimous Consent. (consideration: CR S1234)")]
+    [InlineData("Passed/agreed to in Senate: Submitted in the Senate, considered, and agreed to without amendment by Unanimous Consent.")]
     [InlineData("Submitted in the Senate, considered, and agreed to without amendment by Unanimous Consent.")]
     public void AnAgreedSimpleResolutionReadsPassedOneChamberAndNeverIntroduced(string text) =>
         Assert.Equal(BillFurthestStage.PassedOneChamber, BillHistoryRules.FurthestStage([Action(text)]));
@@ -84,6 +86,7 @@ public sealed class BillHistoryRulesTests
     [Theory]
     [InlineData("Failed of passage/not agreed to in House: On agreeing to the resolution Failed by the Yeas and Nays: 200 - 210 (Roll no. 99).")]
     [InlineData("Passed/agreed to in House: On agreeing to the Smith amendment Agreed to by voice vote.")]
+    [InlineData("Failed of passage/not agreed to in Senate: Failed of passage in Senate by Yea-Nay Vote. 40 - 50 (Record Vote No. 9).")]
     [InlineData("Motion to proceed to consideration of resolution agreed to in Senate.")]
     public void AFailedResolutionOrAnAmendmentNeverCountsAsAPassage(string text) =>
         Assert.Equal(BillFurthestStage.Introduced, BillHistoryRules.FurthestStage([Action(text)]));

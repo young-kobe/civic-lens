@@ -50,7 +50,7 @@ public static partial class BillHistoryRules
         RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Passage();
 
-    [GeneratedRegex(@"^(?:Passed/agreed to in (?<chamber>House|Senate): On (?:agreeing to|motion to suspend the rules and agree to) the (?:concurrent |joint )?resolution\b|Resolution agreed to in (?<chamber>Senate)\b|Submitted in the (?<chamber>Senate), considered, and agreed to\b)",
+    [GeneratedRegex(@"^(?:Passed/agreed to in (?<chamber>House|Senate): On (?:agreeing to|motion to suspend the rules and agree to) the (?:concurrent |joint )?resolution\b|(?:Passed/agreed to in Senate: )?(?:Resolution agreed to in (?<chamber>Senate)|Submitted in the (?<chamber>Senate), considered, and agreed to)\b)",
         RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex ResolutionAgreement();
 
