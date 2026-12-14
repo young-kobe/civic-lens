@@ -13,12 +13,12 @@ public sealed class BillAnchors(RetrievalCorpus corpus)
 
     private sealed record TitleIndex(HashSet<string> Keys, Bm25Index Index);
 
-    public ImmutableArray<string> Find(RetrievalCase retrievalCase)
+    public ImmutableArray<BillAnchor> Find(RetrievalCase retrievalCase)
     {
         var titles = TitlesAsOf(retrievalCase.Cutoff);
-        var named = NamedBills(retrievalCase, titles.Keys);
-        var matched = titles.Index.Rank(LexicalTerms.OfQuery(retrievalCase.Quote));
-        return [.. named.Concat(matched).Distinct(StringComparer.Ordinal).Take(MaxAnchors)];
+        var named = NamedBills(retrievalCase, titles.Keys).Select(key => new BillAnchor(key, BillAnchorSource.NamedBill));
+        var matched = titles.Index.Rank(LexicalTerms.OfQuery(retrievalCase.Quote)).Select(key => new BillAnchor(key, BillAnchorSource.TitleMatch));
+        return [.. named.Concat(matched).DistinctBy(anchor => anchor.Key, StringComparer.Ordinal).Take(MaxAnchors)];
     }
 
     private static IEnumerable<string> NamedBills(RetrievalCase retrievalCase, HashSet<string> eligible)

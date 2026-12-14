@@ -27,6 +27,9 @@ public sealed class RelationshipRetrieveCommandTests : IDisposable
         var retrieved = Assert.Single(report.RootElement.GetProperty("cases").EnumerateArray());
         Assert.Equal("case", retrieved.GetProperty("name").GetString());
         Assert.Equal("119s5es/1", retrieved.GetProperty("bm25")[0].GetString());
+        var anchor = Assert.Single(retrieved.GetProperty("anchors").EnumerateArray());
+        Assert.Equal("119s5", anchor.GetProperty("key").GetString());
+        Assert.Equal("titleMatch", anchor.GetProperty("source").GetString());
         Assert.Contains(LexicalRetrieval.RetrievalMethodVersion, exit.Output, StringComparison.Ordinal);
     }
 

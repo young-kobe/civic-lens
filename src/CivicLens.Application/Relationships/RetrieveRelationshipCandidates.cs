@@ -17,7 +17,7 @@ public sealed class RetrieveRelationshipCandidates(IRetrievalBundleReader reader
     private static RetrievalCaseReport Describe(RetrievalResult result, string corpusIdentity)
     {
         ImmutableArray<string> candidates = [.. result.Bm25PlusVote.Take(ReportDepth)];
-        return new RetrievalCaseReport(result.Case.Name, result.Case.Cutoff, result.Case.Quote, result.Case.Gold, [.. result.Bm25.Take(ReportDepth)], candidates,
+        return new RetrievalCaseReport(result.Case.Name, result.Case.Cutoff, result.Case.Quote, result.Anchors, result.Case.Gold, [.. result.Bm25.Take(ReportDepth)], candidates,
             result.GoldCompleteInTopSlots, CandidateSetDigest.Compute(LexicalRetrieval.RetrievalMethodVersion, corpusIdentity, result.Case.Cutoff, candidates));
     }
 }

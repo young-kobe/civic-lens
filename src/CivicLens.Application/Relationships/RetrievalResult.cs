@@ -2,9 +2,9 @@ using System.Collections.Immutable;
 
 namespace CivicLens.Application.Relationships;
 
-/// <summary><paramref name="Bm25"/> is the plain lexical ranking. <paramref name="Bm25PlusVote"/> puts the two best sections first, then the votes on the bill of the best
+/// <summary><paramref name="Anchors"/> are the bills that stage 2 searched, in the order of stage 1. <paramref name="Bm25"/> is the plain lexical ranking. <paramref name="Bm25PlusVote"/> puts the two best sections first, then the votes on the bill of the best
 /// section, then the rest of the ranking.</summary>
-public sealed record RetrievalResult(RetrievalCase Case, ImmutableArray<string> Bm25, ImmutableArray<string> Bm25PlusVote)
+public sealed record RetrievalResult(RetrievalCase Case, ImmutableArray<BillAnchor> Anchors, ImmutableArray<string> Bm25, ImmutableArray<string> Bm25PlusVote)
 {
     public const int TopSlots = 5;
 

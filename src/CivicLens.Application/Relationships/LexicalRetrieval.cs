@@ -19,17 +19,18 @@ public sealed class LexicalRetrieval(RetrievalCorpus corpus, RetrievalCaseSet ca
     public RetrievalResult Retrieve(RetrievalCase retrievalCase)
     {
         RequireEligibleGold(retrievalCase);
-        var ranked = RankWithinAnchors(retrievalCase);
+        var found = anchors.Find(retrievalCase);
+        var ranked = RankWithinAnchors(retrievalCase, found);
         var sections = ranked.Where(IsSection).Take(SectionsBeforeVotes).ToList();
         var votes = sections.Count == 0 ? [] : VotesOnBillOf(sections[0], retrievalCase.Cutoff, ranked);
-        return new RetrievalResult(retrievalCase, [.. ranked], [.. sections.Concat(votes).Concat(ranked).Distinct(StringComparer.Ordinal)]);
+        return new RetrievalResult(retrievalCase, found, [.. ranked], [.. sections.Concat(votes).Concat(ranked).Distinct(StringComparer.Ordinal)]);
     }
 
     private static bool IsSection(string id) => id.Contains('/', StringComparison.Ordinal);
 
-    private IReadOnlyList<string> RankWithinAnchors(RetrievalCase retrievalCase)
+    private IReadOnlyList<string> RankWithinAnchors(RetrievalCase retrievalCase, ImmutableArray<BillAnchor> found)
     {
-        var anchored = anchors.Find(retrievalCase).ToHashSet(StringComparer.Ordinal);
+        var anchored = found.Select(anchor => anchor.Key).ToHashSet(StringComparer.Ordinal);
         if (anchored.Count == 0) return [];
         var searched = corpus.Passages.Where(passage => anchored.Contains(corpus.BillOf(passage.Id)) && corpus.TryGetDate(passage.Id, out var date) && date <= retrievalCase.Cutoff);
         return new Bm25Index(searched).Rank(LexicalTerms.OfQuery(retrievalCase.Quote));
