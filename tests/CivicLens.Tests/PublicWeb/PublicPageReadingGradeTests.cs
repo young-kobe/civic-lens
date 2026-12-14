@@ -216,9 +216,9 @@ public sealed class PublicPageReadingGradeTests
 
     private static readonly string[] BlockTags = ["P", "LI", "H1", "H2", "H3", "H4", "H5", "H6", "FIGCAPTION", "CAPTION", "SUMMARY", "DD", "DT", "LABEL", "LEGEND", "TD", "TH"];
     private static readonly string[] HeadingTags = ["H1", "H2", "H3", "H4", "H5", "H6"];
-    /// <summary>Record data that the gate does not grade. A record table is a paged table (data-paged) or the table in the timeline panel (aria-labelledby timeline-title).
+    /// <summary>Record data that the gate does not grade. A record table is a paged table (data-paged).
     /// Every other table holds fixed text, such as the privacy rows on the About page, so its cells are graded.</summary>
-    private const string RecordDataSelector = "script, style, pre, blockquote, .ai-summary > p:not([class]), .doc-text, option, table[data-paged], [aria-labelledby=timeline-title] table";
+    private const string RecordDataSelector = "script, style, pre, blockquote, .ai-summary > p:not([class]), .doc-text, option, table[data-paged]";
     private static readonly string[] ContainerTags = ["DIV", "SECTION", "ARTICLE", "ASIDE", "MAIN", "HEADER", "FOOTER", "NAV", "FORM", "FIELDSET", "DETAILS", "FIGURE", "UL", "OL", "DL", "TABLE", "THEAD", "TBODY", "TR"];
     private const int MinimumPassageWords = 6;
 
