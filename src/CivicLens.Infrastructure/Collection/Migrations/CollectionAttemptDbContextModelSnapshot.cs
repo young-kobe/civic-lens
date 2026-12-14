@@ -6577,6 +6577,49 @@ namespace CivicLens.Infrastructure.Collection.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CivicLens.Infrastructure.Publication.Persistence.WithdrawalTombstoneRow", b =>
+                {
+                    b.Property<string>("Kind")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("RecordId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("record_id");
+
+                    b.Property<int>("WithdrawnRevisionNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("withdrawn_revision_number");
+
+                    b.Property<int>("FirstWithdrawnRelease")
+                        .HasColumnType("integer")
+                        .HasColumnName("first_withdrawn_release");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("note");
+
+                    b.Property<long>("WithdrawnAtUtcTicks")
+                        .HasColumnType("bigint")
+                        .HasColumnName("withdrawn_at_utc_ticks");
+
+                    b.HasKey("Kind", "RecordId", "WithdrawnRevisionNumber");
+
+                    b.ToTable("withdrawal_tombstones", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_withdrawal_tombstones_first_release", "first_withdrawn_release >= 1");
+
+                            t.HasCheckConstraint("ck_withdrawal_tombstones_note", "char_length(note) BETWEEN 1 AND 500 AND btrim(note) <> ''");
+
+                            t.HasCheckConstraint("ck_withdrawal_tombstones_revision", "withdrawn_revision_number >= 1");
+
+                            t.HasCheckConstraint("ck_withdrawal_tombstones_withdrawn_at_utc_ticks", "withdrawn_at_utc_ticks BETWEEN 0 AND 3155378975999999999");
+                        });
+                });
+
             modelBuilder.Entity("CivicLens.Infrastructure.Relationships.Persistence.RelationshipAnalysisBudgetRow", b =>
                 {
                     b.Property<DateOnly>("DayUtc")
@@ -11324,6 +11367,15 @@ namespace CivicLens.Infrastructure.Collection.Migrations
                     b.HasOne("CivicLens.Infrastructure.Publication.Persistence.PublicationReleaseRow", null)
                         .WithMany()
                         .HasForeignKey("ReleaseNumber")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CivicLens.Infrastructure.Publication.Persistence.WithdrawalTombstoneRow", b =>
+                {
+                    b.HasOne("CivicLens.Infrastructure.Publication.Persistence.PublishedRecordRow", null)
+                        .WithMany()
+                        .HasForeignKey("Kind", "RecordId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

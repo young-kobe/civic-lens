@@ -14,6 +14,14 @@ internal static class PublicationWithdrawalRows
         WHERE w.kind = k.kind AND w.record_id = k.record_id AND w.last_release IS NULL
         """;
 
+    private const string InsertTombstones = """
+        INSERT INTO withdrawal_tombstones (kind, record_id, withdrawn_revision_number, first_withdrawn_release, withdrawn_at_utc_ticks, note)
+        SELECT k.kind, k.record_id, k.withdrawn_revision_number, {0}, k.withdrawn_at_utc_ticks, k.note
+          FROM unnest({1}::text[], {2}::text[], {3}::integer[], {4}::bigint[], {5}::text[])
+            AS k(kind, record_id, withdrawn_revision_number, withdrawn_at_utc_ticks, note)
+        ON CONFLICT (kind, record_id, withdrawn_revision_number) DO NOTHING
+        """;
+
     public static async Task RecordAsync(CollectionAttemptDbContext db, PublicationCommit commit, CancellationToken cancellationToken)
     {
         var before = await db.Set<PublicationWithdrawalRow>().AsNoTracking()
@@ -94,6 +102,15 @@ internal static class PublicationWithdrawalRows
             TextRewrite = correction.TextRewrite
         })));
         await db.SaveChangesAsync(cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(InsertTombstones,
+        [
+            release,
+            withdrawals.Select(withdrawal => PublishedRecordReference.NameOf(withdrawal.Kind)).ToArray(),
+            withdrawals.Select(withdrawal => withdrawal.RecordId).ToArray(),
+            withdrawals.Select(withdrawal => withdrawal.WithdrawnRevisionNumber).ToArray(),
+            withdrawals.Select(withdrawal => withdrawal.WithdrawnAtUtc.UtcTicks).ToArray(),
+            withdrawals.Select(withdrawal => withdrawal.Note).ToArray()
+        ], cancellationToken);
     }
 
     private static async Task RequireOneRowForEachWithdrawalAsync(CollectionAttemptDbContext db, PublicationCommit commit,

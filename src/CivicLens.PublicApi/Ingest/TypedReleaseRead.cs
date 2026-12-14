@@ -54,16 +54,35 @@ public sealed class TypedReleaseRead : IAsyncDisposable
         var records = new List<ListedRecord>();
         int? number = null;
         var published = default(DateTimeOffset);
+        await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                number = reader.GetInt32(0);
+                published = new DateTimeOffset(reader.GetInt64(1), TimeSpan.Zero);
+                if (reader.IsDBNull(2)) continue;
+                if (!RecordKinds.TryParse(reader.GetString(2), out var kind)) throw new InvalidDataException("The active records hold an unknown kind.");
+                records.Add(new(kind, reader.GetString(3), reader.GetInt32(4)));
+            }
+        if (number is not { } release) return null;
+        var withdrawals = await ReadWithdrawalsAsync(cancellationToken);
+        return new(release, published, records) { Withdrawals = withdrawals };
+    }
+
+    private async Task<IReadOnlyList<WithdrawnRevision>> ReadWithdrawalsAsync(CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand("""
+            SELECT kind, record_id, withdrawn_revision_number
+              FROM public_api.withdrawal_tombstones
+             ORDER BY kind, record_id, withdrawn_revision_number
+            """, connection, snapshot);
+        var withdrawals = new List<WithdrawnRevision>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
         {
-            number = reader.GetInt32(0);
-            published = new DateTimeOffset(reader.GetInt64(1), TimeSpan.Zero);
-            if (reader.IsDBNull(2)) continue;
-            if (!RecordKinds.TryParse(reader.GetString(2), out var kind)) throw new InvalidDataException("The active records hold an unknown kind.");
-            records.Add(new(kind, reader.GetString(3), reader.GetInt32(4)));
+            if (!RecordKinds.TryParse(reader.GetString(0), out var kind)) throw new InvalidDataException("The withdrawal tombstones view holds an unknown kind.");
+            withdrawals.Add(new(kind, reader.GetString(1), reader.GetInt32(2)));
         }
-        return number is { } release ? new(release, published, records) : null;
+        return withdrawals;
     }
 
     /// <summary>
