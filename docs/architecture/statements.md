@@ -536,6 +536,7 @@ All statement commands are owner commands. [Operations](../operations.md#stateme
 - The trigger `trg_statement_analysis_notify` calls `civic_lens_notify_analysis_change`. The gate and drafting workers therefore wake on the same channel as the document-change worker.
 - Gate lifecycle rules: a `Succeeded` entry needs a known reason code. A skipped entry may return to Pending for `regate`. A settled pass queues the `statement-draft` row in the same transaction.
 - Core adds the run outcomes `Classified` and `Bypassed`. `AnalysisRun.ComparisonId` holds the candidate ID for gate runs.
+- `statement_analysis_runs` keeps one insert-only row for each model call or bypass.
 - A gate run keeps the `IssueConfigurationRevision` ID it used. `context_json` holds a copy of the active rubric. An `Interrupted` gate run has no issue revision.
 - A `Bypassed` run has no model call and no tokens. Its input hash is the text hash.
 - A draft run has the task `statement-draft` and no issue revision ID. A `Bypassed` draft run holds the reason `over-byte-cap`. Its `context_json` holds the covered officials and the carried IDs.
