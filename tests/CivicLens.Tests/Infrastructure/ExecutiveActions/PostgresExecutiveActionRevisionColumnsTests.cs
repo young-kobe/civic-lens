@@ -311,7 +311,8 @@ public sealed class PostgresExecutiveActionRevisionColumnsTests(PostgresCollecti
             INSERT INTO executive_action_revision_notices SELECT * FROM copied_notice;
             CREATE TEMP TABLE copied_fact AS SELECT * FROM executive_action_revision_facts WHERE revision_number = 2;
             UPDATE copied_fact SET revision_number = 3;
-            INSERT INTO executive_action_revision_facts SELECT * FROM copied_fact
+            INSERT INTO executive_action_revision_facts SELECT * FROM copied_fact;
+            UPDATE executive_action_drafts SET current_revision_number = 3
             """);
         var recordId = (string)(await ScalarAsync("SELECT record_id FROM executive_action_drafts"))!;
 
@@ -319,7 +320,9 @@ public sealed class PostgresExecutiveActionRevisionColumnsTests(PostgresCollecti
         var revisions = (await ReviewStore().GetAsync(recordId, default))!;
 
         Assert.Equal((3, 0, 0), (verification.Checked, verification.Legacy, verification.Mismatched));
+        Assert.Equal((3, 2), (revisions.Review.CurrentRevision.RevisionNumber, revisions.Review.LastApprovedRevision!.RevisionNumber));
         Assert.Equal(Correction, Assert.Single(revisions.Review.CurrentRevision.Notices).DocumentNumber);
+        Assert.Equal(Correction, Assert.Single(revisions.Review.LastApprovedRevision.Notices).DocumentNumber);
     }
 
     [Fact]
