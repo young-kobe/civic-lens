@@ -35,7 +35,7 @@ public sealed class BillHistoryRulesTests
     [Fact]
     public void APassageThatResolvesDifferencesDoesNotCountAsAPassage()
     {
-        var resolving = Action("Passed/agreed to in House: On motion that the House agree to the Senate amendments", ResolvingDifferences);
+        var resolving = Action("Passed/agreed to in House: On passage Passed by the Yeas and Nays: 220 - 210 (Roll no. 99).", ResolvingDifferences);
 
         Assert.Equal(BillFurthestStage.Introduced, BillHistoryRules.FurthestStage([resolving]));
         Assert.Equal(BillFurthestStage.PassedOneChamber, BillHistoryRules.FurthestStage([Action(SenatePassed), resolving]));

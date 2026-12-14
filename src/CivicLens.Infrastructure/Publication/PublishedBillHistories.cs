@@ -88,7 +88,7 @@ internal static class PublishedBillHistories
             throw new InvalidDataException("A history capture was reused with different metadata.");
     }
 
-    // One read of the text and type of each action serves both history rules. The newest action that states a public law number gives the law.
+    // One read loads the text and type of every action of the capture, bounded by the action count. It serves both history rules. The newest action that states a public law number gives the law.
     private static async Task<(string? PublicLaw, BillFurthestStage FurthestStage)> ReadHistoryRulesAsync(CollectionAttemptDbContext db, string detailJobId,
         CancellationToken cancellationToken)
     {
