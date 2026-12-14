@@ -299,6 +299,33 @@ public sealed class PostgresExecutiveActionRevisionColumnsTests(PostgresCollecti
     }
 
     [Fact]
+    public async Task TwoRevisionsThatCiteTheSameNoticeDocumentStillVerifyAndReadBecauseTheDocumentIsLoadedOnce()
+    {
+        await SeedCorrectedProclamationAsync();
+        await ExecuteAsync("""
+            CREATE TEMP TABLE copied_revision AS SELECT * FROM executive_action_revisions WHERE revision_number = 2;
+            UPDATE copied_revision SET revision_number = 3, revision_json = jsonb_set(revision_json::jsonb, '{revisionNumber}', '3')::text;
+            INSERT INTO executive_action_revisions SELECT * FROM copied_revision;
+            CREATE TEMP TABLE copied_notice AS SELECT * FROM executive_action_revision_notices WHERE revision_number = 2;
+            UPDATE copied_notice SET revision_number = 3;
+            INSERT INTO executive_action_revision_notices SELECT * FROM copied_notice;
+            CREATE TEMP TABLE copied_fact AS SELECT * FROM executive_action_revision_facts WHERE revision_number = 2;
+            UPDATE copied_fact SET revision_number = 3;
+            INSERT INTO executive_action_revision_facts SELECT * FROM copied_fact;
+            UPDATE executive_action_drafts SET current_revision_number = 3
+            """);
+        var recordId = (string)(await ScalarAsync("SELECT record_id FROM executive_action_drafts"))!;
+
+        var verification = await VerifyAsync();
+        var revisions = (await ReviewStore().GetAsync(recordId, default))!;
+
+        Assert.Equal((3, 0, 0), (verification.Checked, verification.Legacy, verification.Mismatched));
+        Assert.Equal((3, 2), (revisions.Review.CurrentRevision.RevisionNumber, revisions.Review.LastApprovedRevision!.RevisionNumber));
+        Assert.Equal(Correction, Assert.Single(revisions.Review.CurrentRevision.Notices).DocumentNumber);
+        Assert.Equal(Correction, Assert.Single(revisions.Review.LastApprovedRevision.Notices).DocumentNumber);
+    }
+
+    [Fact]
     public async Task AReaderBuildsTheRevisionFromTheColumnsAndNotFromTheJson()
     {
         var recordId = await executiveActions.AdmitAsync(FederalRegisterFixtures.TrumpOrder, "donald-trump");
