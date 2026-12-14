@@ -37,12 +37,12 @@ public sealed class PostgresReleaseOfficialCoverageTests(PostgresCollection post
         var sha = new string('a', 64);
         await ExecuteAsync($"""
             INSERT INTO collection_captures (sha256, byte_length) VALUES ('{sha}', 100);
-            INSERT INTO collection_attempts (attempt_id, source_id, requested_url, final_url, observed_at_utc_ticks, outcome, has_response, response_status_code, response_content_encodings, has_sent_validators, capture_sha256)
+            INSERT INTO collection_attempts (attempt_id, source_id, requested_url, final_url, observed_at_utc_ticks, outcome, has_response, response_status_code, response_content_encodings, has_sent_validators, capture_sha256, elapsed_milliseconds)
             VALUES
-                ('root-ok', 'warren-rss', '{rootUrl}', '{rootUrl}', {rootSuccess.UtcTicks}, 'captured', true, 200, ARRAY[]::text[], false, '{sha}'),
-                ('child-ok', 'warren-rss', '{childUrl}', '{childUrl}', {now.AddHours(-1).UtcTicks}, 'captured', true, 200, ARRAY[]::text[], false, '{sha}');
-            INSERT INTO collection_attempts (attempt_id, source_id, requested_url, final_url, observed_at_utc_ticks, outcome, has_response, has_sent_validators, failure_code)
-            VALUES ('root-fail', 'warren-rss', '{rootUrl}', '{rootUrl}', {now.AddDays(-1).UtcTicks}, 'failed', false, false, 'http_500');
+                ('root-ok', 'warren-rss', '{rootUrl}', '{rootUrl}', {rootSuccess.UtcTicks}, 'captured', true, 200, ARRAY[]::text[], false, '{sha}', 0),
+                ('child-ok', 'warren-rss', '{childUrl}', '{childUrl}', {now.AddHours(-1).UtcTicks}, 'captured', true, 200, ARRAY[]::text[], false, '{sha}', 0);
+            INSERT INTO collection_attempts (attempt_id, source_id, requested_url, final_url, observed_at_utc_ticks, outcome, has_response, has_sent_validators, failure_code, elapsed_milliseconds)
+            VALUES ('root-fail', 'warren-rss', '{rootUrl}', '{rootUrl}', {now.AddDays(-1).UtcTicks}, 'failed', false, false, 'HttpError', 0);
             """);
 
         var names = ReleaseNameFixtures.None with

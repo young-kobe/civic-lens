@@ -20,6 +20,7 @@ internal static class ReleaseOfficialCoverage
          ORDER BY o.official_id
         """;
 
+    // An attempt has no link to its job. CollectionJobDefinition.IsRoot() owns the rule: a root check requests the root URL of its source.
     private const string ReadAttemptSummarySql = """
         SELECT a.source_id AS "SourceId",
                max(a.observed_at_utc_ticks) FILTER (WHERE a.outcome IN ('captured', 'notModified')) AS "LastSuccessTicks",
