@@ -24,9 +24,9 @@ The statements feature finds articles that may hold an official's statement and 
 - Code never guesses a statement date. When the article states no date, the draft date is null, and the reviewer sets it.
 - Code approves a statement draft only from the own office of its official. The source must set `officeOf` to the one speaker of the draft. Coverage alone does not show authorship. A statement from a source without `officeOf` waits for a person.
 - Code approves only a draft that names no other speaker. Any other speaker sends the draft to a person.
-- A short release page shows its own text in place of an AI summary (owner decision, 2026-11-14). Drafting makes no model call for it. Code writes the revision and approves it with the same checks.
-- A short release has at most 120 words of saved text. The owner set about 120 words. The limit counts the whole saved text, because the page shows the whole saved text. A page region holds the title and the date line too.
-- A feed item keeps the model path. Its saved text starts with its feed lines, so its first line is not its title. No source sets `statementTextInFeed` yet.
+- A short release page shows its own text in place of an AI summary. Drafting makes no model call for it. Code writes the revision and approves it with the same checks.
+- A short release has at most 120 words of saved text. The limit counts the whole saved text, because the page shows the whole saved text. A page region holds the title and the date line too.
+- A feed item keeps the model path. Its saved text starts with its feed lines, so its first line is not its title.
 - Code approves a draft with no date, or with a model date that lies on the capture day or up to 7 days before it. The quote must state the date. An older or later date waits for a person.
 - Policy areas stay the choice of the model. Relationships stay person-approved. No command approves old drafts by code.
 - A person edit after a code approval is a new revision that waits for a person.
@@ -35,7 +35,7 @@ The statements feature finds articles that may hold an official's statement and 
 - Code assigns about 30 percent of releases to a held-out set by a hash of the candidate ID. The set is the test set of the gate benchmark ([D-13](../roadmap.md#pending-decisions)). A held-out release never gets a model label.
 - Only the owner labels releases and exports labels. `GateLabelEditor` does not extend `ReviewRecordPage`, because that base class serves revisions and decisions and a label has neither.
 - Vendor rule: only public press release text, gate labels, and published releases may go to Cloudflare. Never send review notes, reviewer identity, or credentials. Encrypted backups are the one exception, as [host](host.md#decisions) states.
-- A statement whose current revision is a model revision gets a new revision when its task, prompt, or schema version is old. This follows the action and vote path. A model revision of a short release is stale too (owner decision, 2026-11-14), so its redraft writes the source text with no model call. The worker builds the next revision number from the evidence. The settlement appends the revision under the review lock only when that number follows the current revision. A person save, decision, or approval that came first makes the append fail. The worker then keeps the run as `DraftDiscarded`. See [statement redraft](#statement-redraft).
+- A statement whose current revision is a model revision gets a new revision when its task, prompt, or schema version is old. This follows the action and vote path. A model revision of a short release is stale too, so its redraft writes the source text with no model call. The worker builds the next revision number from the evidence. The settlement appends the revision under the review lock only when that number follows the current revision. A person save, decision, or approval that came first makes the append fail. The worker then keeps the run as `DraftDiscarded`. See [statement redraft](#statement-redraft).
 - Drafting does not cache the prompt. The article text is most of each request, and the schema changes with the covered officials of each source.
 - A relationship links one approved statement revision to one approved action or vote revision. A person or code approves the statement, and code or a person approves the action or vote. It has a named type and no verdict. A stance such as consistent or inconsistent needs a method note first.
 - A relationship revision holds the matched official, which is the speaker whose sponsorship or vote made the pair. A person edit never changes it. A changed match makes the pair draft again. See [publication](publication.md#relationship-record).
@@ -178,11 +178,11 @@ Each kept item makes one extraction, with the index of the item in the feed as i
 
 The gate reads the first extraction of each candidate and decides whether the article touches a tracked issue. It also decides whether the article names a bill or a recorded vote. A pass queues the `statement-draft` task.
 
-The gate executor is `AnalysisWorker<StatementGateRun>` with `StatementGateStep`. It runs beside the collection and drafting loops in the `worker` process. It has its own status row, daily limit, and wakeup. It uses `CIVIC_LENS_ANALYSIS_CONCURRENCY`, the same setting as drafting (default 2, maximum 4). The wakeup uses the `civic_lens_analysis` channel with the payload `statement_analysis:gate`. Its deadline query reads the `gate` rows of `statement_analysis`.
+The gate executor is `AnalysisWorker<StatementGateRun>` with `StatementGateStep`. It runs beside the collection and drafting loops in the `worker` process. It has its own status row, daily limit, and wakeup. Its settings are in [operations](../operations.md#statement-issue-gate). The wakeup uses the `civic_lens_analysis` channel with the payload `statement_analysis:gate`. Its deadline query reads the `gate` rows of `statement_analysis`.
 
 With `--once`, the worker drains collection, then document-change drafting, then the gate, then statement drafting. If one loop fails, all stop.
 
-The gate runs only when `CIVIC_LENS_STATEMENT_GATE_DAILY_TOKENS`, `ANTHROPIC_API_KEY`, and `CIVIC_LENS_ISSUES_CONFIG` are set. A daily limit without a key is a configuration error. When the issue file is not set, the gate stage does not run. The worker then records the limit and the hard pause reason `issuesConfigurationUnset` in the gate status row. `statements status` shows both.
+The gate runs only with a daily limit, an API key, and the issue file. A limit without a key is a configuration error. Without the issue file, the worker records the limit and the hard pause reason `issuesConfigurationUnset` in the gate status row, and `statements status` shows both.
 
 **Input.** The input is the extraction text, the tracked issues active on the first capture date, and all policy areas. The date is the UTC date of the observed time of the extraction's attempt. An issue is active when `startsOn <= date < endsBefore`, and a missing bound is open. Issues and policy areas keep the order of the configuration file. The request uses model `claude-haiku-5-5`, effort `medium`, and at most 4,000 output tokens.
 
@@ -222,9 +222,9 @@ A refusal, a `max_tokens` stop, an unreadable response, and other 4xx responses 
 
 ### Statement drafting
 
-The drafting executor is `AnalysisWorker<StatementDraftRun>` with `StatementDraftStep`. It drains the `statement-draft` rows that the gate queues and writes an AI draft of one statement record for each candidate. It runs beside the collection, document-change drafting, and gate loops in the `worker` process. It has its own wakeup, status row, daily limit, and call cap, and it uses `CIVIC_LENS_ANALYSIS_CONCURRENCY`.
+The drafting executor is `AnalysisWorker<StatementDraftRun>` with `StatementDraftStep`. It drains the `statement-draft` rows that the gate queues and writes an AI draft of one statement record for each candidate. It runs beside the collection, document-change drafting, and gate loops in the `worker` process. It has its own wakeup, status row, daily limit, and call cap. Its settings are in [operations](../operations.md#statement-drafting).
 
-The executor runs when `CIVIC_LENS_STATEMENT_DRAFTING_DAILY_TOKENS` and `ANTHROPIC_API_KEY` are set. A limit without a key is a configuration error.
+The executor runs when its daily limit and the API key are set. A limit without a key is a configuration error.
 
 **Speakers.** The source of the candidate and the UTC date of its first capture select the covered officials. The configuration is the revision that the collection job saved when it admitted the article. `PostgresStatementDraftStore` reads that revision with the evidence, through the candidate, its attempt, and the job. It decodes the job definition with the job store.
 
@@ -419,11 +419,11 @@ The store refuses a model label for a held-out release. A person still labels a 
 - `namesBillOrVote` needs the speaker's own action or position on the bill, such as "I voted for" or "I introduced". A law that only funds an announced grant gives false.
 - Tag every issue that matches. A conflict tags both `foreign-policy-and-war` and its narrower issue, as the issue file says.
 
-**Export.** `statements labels export <path>` writes one JSON line for each release that has a human label. A line holds `candidateId`, `extractionId`, `heldOut`, `issueIds`, `namesBillOrVote`, and `text`. The text is the public release text. The command refuses a path that is not inside the `.runtime` directory under the current directory. Run it from the repository root.
+`statements labels export <path>` writes one JSON line for each release that has a human label. The line holds the public release text and no author, note, or credential. The command refuses a path that is not inside the `.runtime` directory under the current directory.
 
 ### Relationship drafting
 
-The executor is `AnalysisWorker<RelationshipDraftRun>` with `RelationshipDraftStep`. It runs after vote drafting and before brief drafting in the `worker` process. It has its own wakeup, status row, daily limit, and call cap, and it uses `CIVIC_LENS_ANALYSIS_CONCURRENCY`. Its required variables are in [operations](../operations.md#relationship-drafting). The status row is in `document_change_analysis_status` under the task `relationship-draft`.
+The executor is `AnalysisWorker<RelationshipDraftRun>` with `RelationshipDraftStep`. It runs after vote drafting and before brief drafting in the `worker` process. It has its own wakeup, status row, daily limit, and call cap. Its settings are in [operations](../operations.md#relationship-drafting). The status row is in `document_change_analysis_status` under the task `relationship-draft`.
 
 **Pair finding.** A review decision on a statement, an action, or a vote finds the pairs of that record. `RelationshipStaleness.AfterDecision` does this inside the decision transaction, as `BriefStaleness.AfterDecision` does for briefs. The review stores of the three record kinds run it before the brief hook. It works in this order:
 
@@ -434,7 +434,7 @@ The executor is `AnalysisWorker<RelationshipDraftRun>` with `RelationshipDraftSt
 
 The insert and the requeue fire the queue trigger, so an idle relationship worker wakes at commit. The queue owner `PostgresAnalysisQueue` does the requeue, so the lifecycle rules apply. A decision on a record that is not approved finds no pair and changes no row.
 
-Records that were approved before the pairs existed have no pairs. The owner runs `relationships draft refresh` once. It runs the same finder and the same writes over every approved statement.
+The owner runs `relationships draft refresh` once. It runs the same finder and the same writes over every approved statement, so earlier approved records get their pairs.
 
 **Staleness.** A fingerprint is a hash of the pair key, the statement revision number, and the match basis and span. It also covers the paired official, the role of that official, the numbered target facts, the task version, and the prompt version. The role holds the sponsorship, the withdrawal date, or the cast of that official. The facts are the text that the prompt shows. A change of another member does not change the fingerprint. The `context_json` of the latest `Drafted` or `Bypassed` run holds the fingerprint of the last settled input. A Succeeded pair returns to Pending when its fingerprint differs and its relationship is not approved. It also returns when its current revision cites an old target revision. After a none answer (latest settled run reason `noRelationship`), it does not return for this cause. The old draft stays and a person rejects it. With the same fingerprint, the step copies the AI revision to the new citation in a `Bypassed` run. The run has the reason `targetRecited` and makes no model call. This needs an AI revision whose statement citation and match equal those of the pair. Otherwise the step drafts with the model. A Blocked pair with the code `sideNotApproved` returns when both sides are approved again. An approved relationship never returns. A running pair settles first and then returns by the same rule.
 
@@ -479,16 +479,7 @@ A rejection gets one more call with the reasons added. A second rejection fails 
 | Blocked | `evidenceUnavailable`, `sideNotApproved`, `overByteCap` | The input cannot be drafted now |
 | Failed | `outputRejected`, `citationRejected`, a stop code, or `attemptsExhausted` | Owner requeue needed |
 
-**Commands.** These are owner commands.
-
-| Command | Effect |
-|---|---|
-| `relationships draft status` | Queue status, limit, pause reason, and the count of statements that name a bill number and have no Congress |
-| `relationships draft list [view] [limit]` | Queue rows. Views: `drafted`, `unchanged`, `none`, `unmatched`, `pending`, `failed` |
-| `relationships draft requeue <pair-id\|--all>` | Failed rows back to Pending |
-| `relationships draft refresh` | Finds the pairs of every approved statement. Run it once to fill the pairs of earlier records |
-
-The count reads the approved statements only. A statement has no Congress when it has no date or a date before 1935.
+The relationship drafting commands are owner commands. They are in [operations](../operations.md#relationship-drafting).
 
 ### Relationship retrieval baseline
 
@@ -527,26 +518,13 @@ Relationship review uses the shared decision rules and review cycles in [review]
 - notices for a changed cited record, a pair that no longer matches, and a revision from the AI drafter. A changed record also adds a header badge
 - the shared `ReviewDecisionPanel` and `ReviewHistoryPanel`
 
-**Changed record.** The flag blocks approval only. A relationship that is approved stays approved when a cited record changes, and the notice tells the reviewer to withdraw the approval. No event requeues it. The queue returns a pair to Pending only when its relationship is not approved. After a person withdraws a link with stale citations, the owner runs `relationships draft refresh`. The refresh requeues the pair, because the link is no longer approved. A model call that finishes after an approval does not append a revision: the settlement keeps the approved revision.
+**Changed record.** The flag blocks approval only. A relationship that is approved stays approved when a cited record changes, and the notice tells the reviewer to withdraw the approval. No event requeues it. The queue returns a pair to Pending only when its relationship is not approved. After a person withdraws a link with stale citations, the owner runs `relationships draft refresh`, which requeues the pair, because the link is no longer approved. The withdrawal does not requeue it. A model call that finishes after an approval does not append a revision: the settlement keeps the approved revision.
 
 ### Commands
 
-All statement commands are owner commands.
+All statement commands are owner commands. Operations lists the [gate](../operations.md#statement-issue-gate), [drafting](../operations.md#statement-drafting), and [label](../operations.md#gate-labels) commands. `statements draft recheck <limit>` is described in [Statement code approval](#statement-code-approval).
 
-| Command | Effect |
-|---|---|
-| `statements status` | Gate status, limit, and pause reason |
-| `statements list [outcome] [limit]` | Gate rows. Outcomes: `passed` (all three pass reasons), `skipped`, `failed-open`, `over-cap`, `pending`, `failed` |
-| `statements run <run-id>` | One gate run |
-| `statements requeue <candidate-id\|--all>` | Failed gate rows back to Pending |
-| `statements regate [--since <date>]` | Skipped gate rows back to Pending when the latest run used another issue revision than the current file, or another gate prompt version |
-| `statements draft status` | Drafting status |
-| `statements draft list [view] [limit]` | Draft rows. Views: `drafted`, `over-cap`, `existing`, `pending`, `failed` |
-| `statements draft run <run-id>` | One draft run |
-| `statements draft requeue <candidate-id\|--all>` | Failed draft rows back to Pending. It never moves a gate row. |
-| `statements labels export <path>` | Labels of record as JSON lines, inside `.runtime` only |
-
-With `--since`, `regate` moves only candidates first captured on or after that UTC date. A skip made under another gate prompt version moves too, because the new prompt may find a bill or a vote. `regate` never runs by itself, and it needs `CIVIC_LENS_ISSUES_CONFIG`. A passed, failed-open, or over-cap gate row never moves.
+`statements regate` moves Skipped gate rows back to Pending when the latest run used another issue revision than the current file, or another gate prompt version. A rubric change queues nothing by itself. With `--since`, it moves only candidates first captured on or after that UTC date. A skip made under another gate prompt version moves too, because the new prompt may find a bill or a vote. The command needs the issue file. A passed, failed-open, or over-cap gate row never moves.
 
 ## Storage and contracts
 
@@ -558,7 +536,7 @@ With `--since`, `regate` moves only candidates first captured on or after that U
 - The trigger `trg_statement_analysis_notify` calls `civic_lens_notify_analysis_change`. The gate and drafting workers therefore wake on the same channel as the document-change worker.
 - Gate lifecycle rules: a `Succeeded` entry needs a known reason code. A skipped entry may return to Pending for `regate`. A settled pass queues the `statement-draft` row in the same transaction.
 - Core adds the run outcomes `Classified` and `Bypassed`. `AnalysisRun.ComparisonId` holds the candidate ID for gate runs.
-- `statement_analysis_runs` keeps one insert-only row for each model call or bypass. It adds the issue revision, the reason, and the verified quotes to the document-change run.
+- `statement_analysis_runs` keeps one insert-only row for each model call or bypass.
 - A gate run keeps the `IssueConfigurationRevision` ID it used. `context_json` holds a copy of the active rubric. An `Interrupted` gate run has no issue revision.
 - A `Bypassed` run has no model call and no tokens. Its input hash is the text hash.
 - A draft run has the task `statement-draft` and no issue revision ID. A `Bypassed` draft run holds the reason `over-byte-cap`. Its `context_json` holds the covered officials and the carried IDs.
@@ -566,23 +544,21 @@ With `--since`, `regate` moves only candidates first captured on or after that U
 - Status rows are in `document_change_analysis_status` under the task `gate` or `statement-draft`. The task name `draft` belongs to document-change drafting.
 - `statement_drafts` has one row for each candidate, keyed by the candidate ID. `current_revision_number` is 0 when the draft has no revision.
 - Each `statement_revisions` row has the author kind (`ReviewAuthorKind`: `Person` or `Analysis`). Revision 1 by the analysis author is the AI revision. Code only inserts revision rows.
-- A statement revision is written twice: as JSON in `revision_json`, and as columns with child rows (R-63). Every reader reads the columns, so the columns are the source of truth. The JSON stays as a copy until the drop step. A row that older code wrote has null columns, and every reader fails on it. Run the backfill first.
-- The revision row holds `headline`, `summary`, `statement_date`, and the optional evidence span `statement_date_evidence_extraction_id`, `_start`, and `_length`. Six child tables hold the lists, each keyed by the candidate and the revision number with a restrict foreign key to the revision. `statement_revision_speakers`, `statement_revision_issues`, and `statement_revision_policy_areas` hold configuration IDs of at most `ReviewTextRules.MaximumConfigurationIdLength` characters, keyed by the ID, with `position`. `statement_revision_other_speakers` holds plain names, keyed by `position`, with a unique name. `statement_revision_quotations` holds the span and the kind, keyed by `position`, with a unique span. `statement_revision_bill_numbers` holds the bill numbers, keyed by `position`.
+- A statement revision is written twice: as JSON in `revision_json`, and as columns with child rows (R-63). Every reader reads the columns, so the columns are the source of truth. The JSON stays as a copy until the drop step. A row that older code wrote has null columns, and every reader fails on it, so the backfill must run first; see [operations](../operations.md#statement-revision-backfill).
+- Six child tables hold the lists of a revision, each keyed by the candidate and the revision number. The speaker, issue, and policy area tables add the configuration ID to the key. A restrict foreign key links each row to its revision. Configuration IDs have at most `ReviewTextRules.MaximumConfigurationIdLength` characters.
 - `StatementDraftRevision.ValidateShape` checks each configuration ID list for blank, long, and duplicate IDs, because the keys refuse duplicates.
-- `StatementDraftRevision` holds the headline, the summary, and the statement date with its evidence span. It also holds `speakerOfficialIds`, `otherSpeakers`, `issueIds`, `policyAreaIds`, the quotations (an extraction span and a kind), and `billNumbers`. Confidence is never in the revision; it stays in the run output.
+- `StatementDraftRevision` never holds a confidence. It stays in the run output.
 - The review record ID is the 64-character candidate ID. `ReviewValidation.ValidateCandidateId` accepts a lowercase SHA-256 value only.
-- `statement_drafts` also has `event_on`, `issue_ids`, and `official_ids`, with GIN indexes on the two arrays and the index `ix_statement_drafts_listing`. Create, save, and the AI draft each call `StatementDraftRows.SetListing` with the revision and the capture date. The over-cap draft row gets the capture date.
-- `statement_drafts` also has `last_revised_at_utc_ticks` and the nullable `held_reason`; see [review](review.md#storage-and-contracts).
-- `statement_drafts` also has `review_state_version` and `review_status`. The store computes both with `ReviewPolicy` under the lock.
-- A draft with no revision has the status `NotDrafted`.
+- Create, save, and the AI draft each call `StatementDraftRows.SetListing` with the revision and the capture date, so the list columns of `statement_drafts` stay in step. The over-cap draft row gets the capture date.
+- The store computes `review_state_version` and `review_status` with `ReviewPolicy` under the lock. A draft with no revision has the status `NotDrafted`.
 - `statement_review_decisions` holds the immutable decisions as columns. `statement_review_decision_resolutions` holds the concerns that an approval resolves; see [review](review.md#invariants).
 - The commands reuse the replay receipt table with the operations `statement-create`, `statement-save`, and `statement-decide`.
-- `statement_gate_labels` holds the gate labels. Its key is a 32-character label ID. A row names the candidate and the extraction. It also holds the author subject, the author kind (`Person` or `Analysis`), the run ID, the label JSON, and the creation time. `ck_statement_gate_labels_run` ties the run ID to the `Analysis` kind. The run ID has a foreign key to `statement_analysis_runs` and a unique index, so one run labels one release.
-- Seven tables hold relationship drafting: `relationship_analysis`, `relationship_analysis_runs`, `relationship_analysis_budget`, `relationship_drafts`, `relationship_revisions`, `relationship_review_decisions`, and `relationship_review_decision_resolutions`. The review store writes the last two.
-- `relationship_analysis` is keyed by `(pair_id, task)`. A row also holds the statement candidate ID, the target kind (`Action` or `Vote`), and the target record ID. The candidate ID has a foreign key to `statement_candidates`. The trigger `trg_relationship_analysis_notify` calls `civic_lens_notify_analysis_change`.
-- `relationship_analysis_runs` adds the reason `unchanged`, `noRelationship`, `noLongerMatches`, or `targetRecited`. The reason `targetRecited` marks a `Bypassed` run that tried to copy a revision to a new target citation. A refused copy keeps the reason and copies nothing. The refusals are `personEditKept`, `alreadyApproved`, and `revisionConflict`. Every run keeps `context_json`. A matched run holds the pair key, the fingerprint, and both cited revisions. Optional private columns hold `candidate_set_digest`, `retrieval_method_version`, and `as_of_utc_ticks` for pilot runs.
-- `relationship_drafts` has one row for each pair that has a revision. It has the review columns of the other draft tables and the flag `no_longer_matches`.
-- `relationship_revisions` holds one row for each revision. Typed columns hold the statement citation, the target citation, the match, the type, the reason, the quote, the fact ID, and the official ID. Optional private columns hold `target_passage_*`, `target_role`, and `speaker_origin`. None of these pilot columns appear in `public_api` views or `Publication.Contracts`. The row also keeps the revision JSON as a copy, until a later step drops it. Readers use the columns. The target citation has the columns `target_kind`, `target_action_record_id`, `target_action_revision_number`, `target_vote_record_id`, and `target_vote_revision_number`. A span is three columns, as in other tables: `match_*`, `statement_quote_*`, and optional `target_passage_*`. The author columns hold `Person` or `Analysis`, as before. No revision of this kind has the author `Code`, so the table has no code version column.
+- `ck_statement_gate_labels_run` ties the run ID of a gate label to the `Analysis` kind. The run ID has a foreign key to `statement_analysis_runs` and a unique index, so one run labels one release.
+- Relationship drafting has its own tables, listed in the generated [relationships schema](schema/relationships.md). The review store writes the decision tables.
+- `relationship_analysis` is keyed by `(pair_id, task)`. The trigger `trg_relationship_analysis_notify` calls `civic_lens_notify_analysis_change`.
+- `relationship_analysis_runs` adds the reason `unchanged`, `noRelationship`, `noLongerMatches`, or `targetRecited`. The reason `targetRecited` marks a `Bypassed` run that tried to copy a revision to a new target citation. A refused copy keeps the reason and copies nothing. The refusals are `personEditKept`, `alreadyApproved`, and `revisionConflict`. Every run keeps `context_json`. A matched run holds the pair key, the fingerprint, and both cited revisions in `context_json`.
+- `relationship_drafts` has one row for each pair that has a revision. Its flag `no_longer_matches` shows that the pair no longer matches.
+- `relationship_revisions` holds typed columns for the citations, the match, the type, the reason, the quote, the fact ID, and the official ID. It also keeps the revision JSON as a copy until a later step drops it. Readers use the columns. The pilot columns (`target_passage_*`, `target_role`, `speaker_origin`, and the run columns `candidate_set_digest`, `retrieval_method_version`, and `as_of_utc_ticks`) are private. None of them appear in `public_api` views or `Publication.Contracts`. No revision of this kind has the author `Code`, so the table has no code version column.
 - The relationship review lock is `civic-lens-relationship-review`. It is declared between the vote key and the brief key. Revision appends take it. A publication commit takes it too; see [publication](publication.md#invariants).
 - Relationship drafting has its own budget table, separate from the other budgets.
 - Version constants are listed in [Behavior versions](../architecture.md#behavior-versions).
@@ -629,10 +605,10 @@ The gate and drafting run on the shared owners in [analysis](analysis.md#code-ma
 
 - The retrieval baseline writes no run and no revision. The pilot PRs that follow add the stored runs that carry `RelationshipPilotRunContext`, the review panel, the holdout frame, and the bill anchoring stage. The stage replaces the plain ranking when a full release is the corpus.
 - An approved link whose cited record changed shows only in its editor. No queue row names it until the planned citation rows land. The ready list leaves out such an unpublished link, and a publish by ID refuses it. A release that already holds it keeps it until a person withdraws it. An approved link that no longer matches does show to the owner in the Needs a person queue; see [review](review.md#needs-a-person-queue).
-- The R-63 pilot has four steps for statements too; see [roadmap](../roadmap.md). Steps 1 to 3 are done in code. Both write paths write the columns and `revision_json`. The commands `statements revisions backfill` and `statements revisions verify` move and check old revisions. The runbook is in [operations](../operations.md#statement-revision-backfill). Step 3 stays open until production runs this code. Step 4 drops the JSON. It needs a migration and a change of `StatementRevisionRows.Create`.
+- The R-63 pilot has four steps for statements too; see [roadmap](../roadmap.md). Steps 1 to 3 are done in code: both write paths write the columns and `revision_json`. The runbook is in [operations](../operations.md#statement-revision-backfill). Step 3 stays open until production runs this code. Step 4 drops the JSON. It needs a migration and a change of `StatementRevisionRows.Create`.
 - The bill numbers of a revision have no count or length bound. `BillNumberFinder.Find` returns every distinct number in the article text, so one article can give more than 32 numbers. A number has at most 16 characters. A bound needs a decision on what the finder does with the extra numbers.
 - Actions are in [actions](actions.md). Weekly briefs are in [briefs](briefs.md).
-- A statement that a model drafted before the short release rule keeps its AI summary until the owner runs `analyses redraft --stale statements`. A draft with a person decision keeps its AI summary. See [statement redraft](#statement-redraft).
+- A statement that a model drafted before the short release rule keeps its AI summary until a stale redraft runs. A draft with a person decision keeps its AI summary. See [statement redraft](#statement-redraft).
 - The headline of a short release is the first line of the saved region. A page region that starts with a label such as "Press Release" gives that label as the headline. Nobody has measured the first lines of the saved regions.
 - A short release has no date and no other speakers, because only the model reads them. Its page says "Date not stated".
 - The attribution rule of a short release is strict. A title with a period, such as "Sen. Warren", stops the clause, so a person approves that release. Another person with the same last name can pass the rule. That happens only when the clause names no other given name, such as "said Senator Scott".
@@ -642,27 +618,22 @@ The gate and drafting run on the shared owners in [analysis](analysis.md#code-ma
 - The feed parser reads RSS 2.0 only. It uses the first `link` element of an item and ignores `xml:base` and the charset of the HTTP header. An Atom feed blocks the job with `feedStatementTextInvalid`.
 - `FeedStatementExtractions` converts the HTML of every item before the store skips links that already have a candidate. The application layer has no list of known links, and a new read for it would cost more than the conversion. The `maxCandidates` limit bounds the work.
 - An item that the feed later edits keeps its first text. A later edit is not a new statement.
-- Each quotation stays addressable for later matching with actions.
 - Planned after the first deploy ([R-38](../roadmap.md#later)): find the same or nearly the same sentences in releases from different offices. It shows coordinated messaging and who used the words first.
 - The bill or vote answer of the model is unmeasured. The `passed-bill-or-vote` and `passed-bill-number` counts show how often each path fires. The bill number rule finds only the forms that `BillNumberFinder` accepts.
 - The gate labels are the first part of D-13. The model pre-label, the model comparison, and the fine-tuning are planned. A model label needs `GateLabelEntry` with the `Analysis` kind and the ID of a run in `statement_analysis_runs`.
 - The label page offers every tracked issue of the issue file. It does not hide an issue that was inactive on the capture date.
 - The label queue reads every unlabeled candidate (ID, source, and URL) on each list load and each save, because code computes the split. Revisit this if labeling moves to a large set.
 - Two labels with equal timestamps fall back to label ID order. This is acceptable for a single owner.
-- Pages outside the URL rule of admission, such as `/news/email` subscribe pages, can still reach the gate. The gate does not reliably reject listing pages. In a preview, about half of the releases where models disagreed were listing pages.
+- Pages outside the URL rule of admission, such as `/news/email` subscribe pages, can still reach the gate. The gate does not reliably reject listing pages.
 - The labeling rules for unnamed bills, bills cited as credit, and sidebars are stricter than the gate prompt. A later prompt version may adopt them after the benchmark.
 - A label save has no idempotency key. A double submit adds two equal rows, and the newest is the label of record.
 - The export path check compares full paths. It does not resolve symbolic links.
 - The split is a hash, so the held-out share is near 30 percent but not exact.
-- Measured on 2026-10-16 with 30 House press feeds: the gate dropped 25 of 48 candidates. Most were grants and events. It also dropped a release about a farm bill vote, two bill introductions, and a Senate inquiry.
-- Measured on 2026-10-16: 4 of 21 drafts carry a bill number. 2 of them name a bill with a collected House vote, and both members voted on it.
-- Measured on 2026-10-16: some issue tags are doubtful. For example, a post office closure was tagged `elections-and-voting`.
-- Each record page shows a timeline of its own dated events. It needs no review, because it only orders dates that the record file holds. See [publication](publication.md).
-- The R-63 pilot has four steps for relationship revisions too; see [roadmap](../roadmap.md). Steps 1 to 3 are done in code. Both write paths write the columns and `revision_json`. The commands `relationships revisions backfill` and `relationships revisions verify` move and check old revisions. The runbook is in [operations](../operations.md#relationship-revision-backfill). Step 3 stays open until production runs this code. Step 4 drops the JSON. It needs a migration and a change of `RelationshipDraftRows.NewRevision`. A skipped revision stays legacy, and every run examines it again. Fix the cause first.
+- [D-13](../roadmap.md#pending-decisions) starts its hand labels from 48 gated candidates of 30 House press feeds. The gate dropped 25 of them, mostly grants and events.
+- The R-63 pilot has four steps for relationship revisions too; see [roadmap](../roadmap.md). Steps 1 to 3 are done in code: both write paths write the columns and `revision_json`. The runbook is in [operations](../operations.md#relationship-revision-backfill). Step 3 stays open until production runs this code. Step 4 drops the JSON. It needs a migration and a change of `RelationshipDraftRows.NewRevision`. A skipped revision stays legacy, and every run examines it again. Fix the cause first.
 - A relationship revision has no foreign key from `target_fact_id` to a fact row of its target. The action and vote facts have no ID key yet.
 - A relationship that is flagged "no longer matches" can still publish. The flag shows in review.
 - Planned after a measurement of the releases that title matching leaves unmatched: code lists the bills and votes of the official in a date window. The model picks one or none. Code checks the quoted span, and a person approves the pair.
-- Measured on 2026-10-17 over 263 gated releases: 38 hold a bill number and 127 name something that ends in "Act". Some of those are listing pages or older laws. No release writes a number without periods, such as `HR 1234`.
 - `BillNumberFinder` finds a bare number only. A number that names its Congress, such as "H.R. 1234 of the 118th Congress", takes the Congress of the statement date.
 - A pair for an action needs a sponsorship by a speaker. A statement about a bill that the speaker did not sponsor pairs only with a vote that the speaker cast.
 - A vote pairs by bill number only. A title match never reaches a vote, because a vote has no saved title.
