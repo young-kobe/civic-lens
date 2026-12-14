@@ -10,21 +10,28 @@ public sealed class CandidateSetDigestTests
     [Fact]
     public void TheSameInputsGiveTheSameDigestSoAReplayCanCompareIt()
     {
-        var first = CandidateSetDigest.Compute("method-v1", Cutoff, Ids);
-        var second = CandidateSetDigest.Compute("method-v1", Cutoff, [.. Ids]);
+        var first = CandidateSetDigest.Compute("method-v1", "corpus-a", Cutoff, Ids);
+        var second = CandidateSetDigest.Compute("method-v1", "corpus-a", Cutoff, [.. Ids]);
 
         Assert.Equal(first, second);
         new RelationshipPilotRunContext(first, "method-v1", null).Validate();
     }
 
     [Fact]
-    public void ACandidateOrderCutoffOrMethodVersionChangeMovesTheDigest()
+    public void ACandidateOrderCutoffMethodVersionOrCorpusChangeMovesTheDigest()
     {
-        var baseline = CandidateSetDigest.Compute("method-v1", Cutoff, Ids);
+        var baseline = CandidateSetDigest.Compute("method-v1", "corpus-a", Cutoff, Ids);
 
-        Assert.NotEqual(baseline, CandidateSetDigest.Compute("method-v1", Cutoff, Ids.Reverse()));
-        Assert.NotEqual(baseline, CandidateSetDigest.Compute("method-v1", Cutoff.AddDays(1), Ids));
-        Assert.NotEqual(baseline, CandidateSetDigest.Compute("method-v2", Cutoff, Ids));
+        Assert.NotEqual(baseline, CandidateSetDigest.Compute("method-v1", "corpus-a", Cutoff, Ids.Reverse()));
+        Assert.NotEqual(baseline, CandidateSetDigest.Compute("method-v1", "corpus-a", Cutoff.AddDays(1), Ids));
+        Assert.NotEqual(baseline, CandidateSetDigest.Compute("method-v1", "corpus-b", Cutoff, Ids));
+        Assert.NotEqual(baseline, CandidateSetDigest.Compute("method-v2", "corpus-a", Cutoff, Ids));
+    }
+
+    [Fact]
+    public void ABlankCorpusIdentityIsRefused()
+    {
+        Assert.Throws<ArgumentException>(() => CandidateSetDigest.Compute("method-v1", " ", Cutoff, Ids));
     }
 
     [Fact]
@@ -46,7 +53,7 @@ public sealed class CandidateSetDigestTests
         Assert.True(fullJoined.Length > RetrieveRelationshipCandidates.ReportDepth);
         Assert.NotEqual(report.Bm25, report.Bm25PlusVote);
         Assert.Equal(RetrieveRelationshipCandidates.ReportDepth, report.Bm25PlusVote.Length);
-        Assert.Equal(CandidateSetDigest.Compute(LexicalRetrieval.RetrievalMethodVersion, Cutoff, fullJoined.Take(RetrieveRelationshipCandidates.ReportDepth)), report.CandidateSetDigest);
+        Assert.Equal(CandidateSetDigest.Compute(LexicalRetrieval.RetrievalMethodVersion, bundle.ManifestSha256, Cutoff, fullJoined.Take(RetrieveRelationshipCandidates.ReportDepth)), report.CandidateSetDigest);
     }
 
     private sealed class FixedReader(RetrievalBundle bundle) : IRetrievalBundleReader

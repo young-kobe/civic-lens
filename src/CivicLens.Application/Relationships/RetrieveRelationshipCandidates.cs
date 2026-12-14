@@ -11,13 +11,13 @@ public sealed class RetrieveRelationshipCandidates(IRetrievalBundleReader reader
     {
         var bundle = await reader.ReadAsync(bundleDirectory, cancellationToken);
         var results = new LexicalRetrieval(RetrievalCorpus.Build(bundle), bundle.Cases).RetrieveAll();
-        return new RetrievalReport(LexicalRetrieval.RetrievalMethodVersion, bundle.ManifestSha256, bundle.CasesSha256, [.. results.Select(Describe)]);
+        return new RetrievalReport(LexicalRetrieval.RetrievalMethodVersion, bundle.ManifestSha256, bundle.CasesSha256, [.. results.Select(result => Describe(result, bundle.ManifestSha256))]);
     }
 
-    private static RetrievalCaseReport Describe(RetrievalResult result)
+    private static RetrievalCaseReport Describe(RetrievalResult result, string corpusIdentity)
     {
         ImmutableArray<string> candidates = [.. result.Bm25PlusVote.Take(ReportDepth)];
         return new RetrievalCaseReport(result.Case.Name, result.Case.Cutoff, result.Case.Quote, result.Case.Gold, [.. result.Bm25.Take(ReportDepth)], candidates,
-            result.GoldCompleteInTopSlots, CandidateSetDigest.Compute(LexicalRetrieval.RetrievalMethodVersion, result.Case.Cutoff, candidates));
+            result.GoldCompleteInTopSlots, CandidateSetDigest.Compute(LexicalRetrieval.RetrievalMethodVersion, corpusIdentity, result.Case.Cutoff, candidates));
     }
 }
