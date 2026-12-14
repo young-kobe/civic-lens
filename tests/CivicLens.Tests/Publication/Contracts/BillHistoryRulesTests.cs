@@ -66,4 +66,29 @@ public sealed class BillHistoryRulesTests
         Assert.Equal(BillFurthestStage.BecameLaw, BillHistoryRules.FurthestStage([Action("Presented to President."), Action("Became Public Law No: 119-111."), Action(Referral)]));
         Assert.Equal(BillFurthestStage.PassedBothChambers, BillHistoryRules.FurthestStage([Action("Presented to President."), Action("Became Public Law No: 119-111 after the veto.")]));
     }
+
+    [Theory]
+    [InlineData("Passed/agreed to in House: On agreeing to the resolution Agreed to by voice vote.")]
+    [InlineData("Passed/agreed to in House: On agreeing to the resolution, as amended Agreed to by the Yeas and Nays: 220 - 210 (Roll no. 99).")]
+    [InlineData("Passed/agreed to in House: On motion to suspend the rules and agree to the resolution Agreed to by voice vote.")]
+    [InlineData("Resolution agreed to in Senate without amendment and with a preamble by Unanimous Consent.")]
+    [InlineData("Submitted in the Senate, considered, and agreed to without amendment by Unanimous Consent.")]
+    public void AnAgreedSimpleResolutionReadsPassedOneChamberAndNeverIntroduced(string text) =>
+        Assert.Equal(BillFurthestStage.PassedOneChamber, BillHistoryRules.FurthestStage([Action(text)]));
+
+    [Fact]
+    public void AConcurrentResolutionAgreedInBothChambersReadsPassedBothChambers() =>
+        Assert.Equal(BillFurthestStage.PassedBothChambers, BillHistoryRules.FurthestStage([
+            Action("Passed/agreed to in House: On agreeing to the resolution Agreed to by voice vote."), Action("Resolution agreed to in Senate without amendment by Unanimous Consent.")]));
+
+    [Theory]
+    [InlineData("Failed of passage/not agreed to in House: On agreeing to the resolution Failed by the Yeas and Nays: 200 - 210 (Roll no. 99).")]
+    [InlineData("Passed/agreed to in House: On agreeing to the Smith amendment Agreed to by voice vote.")]
+    [InlineData("Motion to proceed to consideration of resolution agreed to in Senate.")]
+    public void AFailedResolutionOrAnAmendmentNeverCountsAsAPassage(string text) =>
+        Assert.Equal(BillFurthestStage.Introduced, BillHistoryRules.FurthestStage([Action(text)]));
+
+    [Fact]
+    public void TheStepRuleStaysUnchangedForResolutionsBecauseTheirStepWordingIsAnotherDecision() =>
+        Assert.Null(BillHistoryRules.PassedIn(Action("Passed/agreed to in House: On agreeing to the resolution Agreed to by voice vote.")));
 }
