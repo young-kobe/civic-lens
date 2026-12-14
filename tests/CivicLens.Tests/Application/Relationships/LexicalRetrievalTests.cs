@@ -46,7 +46,7 @@ public sealed class LexicalRetrievalTests
     [Fact]
     public void ADistractorBillThatBeatsTheGoldSectionInFlatSearchDoesNotDisplaceItWhenTheQuoteNamesTheGoldBill()
     {
-        var retrievalCase = Case("named", "2025-01-20", "S. 5 pelican nests pelican nests", gold: [$"{Edition}/2@3"]);
+        var retrievalCase = Case("named", "2025-01-20", "S. 5 nests nests", gold: [$"{Edition}/2@3"]);
         var bundle = Bundle(Cases([retrievalCase], distractor: true), distractor: true);
         var flat = new Bm25Index(RetrievalCorpus.Build(bundle).Passages).Rank(LexicalTerms.OfQuery(retrievalCase.Quote));
 
@@ -66,6 +66,15 @@ public sealed class LexicalRetrievalTests
         var anchors = new BillAnchors(RetrievalCorpus.Build(bundle)).Find(retrievalCase);
 
         Assert.Equal(["119s5"], [.. anchors]);
+    }
+
+    [Fact]
+    public void AWordThatOnlyASummaryHoldsAnchorsNothing()
+    {
+        var retrievalCase = Case("summary", "2025-01-20", "never searched", gold: []);
+        var bundle = Bundle(Cases([retrievalCase]));
+
+        Assert.Empty(new BillAnchors(RetrievalCorpus.Build(bundle)).Find(retrievalCase));
     }
 
     [Fact]
@@ -111,17 +120,17 @@ public sealed class LexicalRetrievalTests
     public void AMalformedBillRecordIsRefusedWithItsLineNumber(string line)
     {
         var bundle = Bundle(Cases([]));
-        var documents = new Dictionary<string, byte[]>(bundle.Documents) { [BillMetadataFile.Name] = Bytes($"119|s|9|2025-01-10|Title|Area|Summary\n{line}\n") };
+        var documents = new Dictionary<string, byte[]>(bundle.Documents) { [BillMetadataFile.Name] = Bytes($"119|s|9|2025-01-10|Title|Area|Summary\n\n{line}\n") };
 
         var refusal = Assert.Throws<RetrievalBundleException>(() => RetrievalCorpus.Build(bundle with { Documents = documents }));
 
-        Assert.Contains("Line 2 of", refusal.Message, StringComparison.Ordinal);
+        Assert.Contains("Line 3 of", refusal.Message, StringComparison.Ordinal);
     }
 
     [Fact]
     public void NothingDatedAfterTheCutoffIsSearched()
     {
-        var early = Case("early", "2025-01-09", "unique pelican", gold: []);
+        var early = Case("early", "2025-01-15", "unique pelican", gold: []);
         var bundle = Bundle(Cases([early]));
 
         var result = new LexicalRetrieval(RetrievalCorpus.Build(bundle), bundle.Cases).Retrieve(early);

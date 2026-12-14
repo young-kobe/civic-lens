@@ -89,5 +89,6 @@
   "status4030.xml": {"url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/118/hr/BILLSTATUS-118hr4030.xml", "sha256": "34b947441347131c45a40ac14be293861e27f665bda4d6ff1c10c1313c914a80"},
   "status4031.xml": {"url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/118/hr/BILLSTATUS-118hr4031.xml", "sha256": "fd599173d75b6a77b04db765c7905521c39156c7b3bcfdd54893243d43fd42da"},
   "status4032.xml": {"url": "https://www.govinfo.gov/bulkdata/BILLSTATUS/118/hr/BILLSTATUS-118hr4032.xml", "sha256": "f400a26d9386fea9cfbcaed56b1241f953f147b2c67bead052d865d173ee37a9"},
-  "tokenizer.json": {"url": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/tokenizer.json", "sha256": "be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037"}
+  "tokenizer.json": {"url": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/tokenizer.json", "sha256": "be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037"},
+  "release-1533-bill-texts.tsv": {"sha256": "dedb39bb8e5dd0da524a4a0719785ed1123974f61c37d69e8096cb260bcea708"}
 }

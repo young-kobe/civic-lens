@@ -15,8 +15,9 @@ public static class BillMetadataFile
     {
         try
         {
-            var lines = new UTF8Encoding(false, true).GetString(content).Split('\n', StringSplitOptions.RemoveEmptyEntries);
-            return [.. lines.Select((line, index) => ReadLine(line.TrimEnd('\r'), index + 1))];
+            var lines = new UTF8Encoding(false, true).GetString(content).Split('\n');
+            return [.. lines.Select((line, index) => (Line: line.TrimEnd('\r'), Number: index + 1)).Where(item => item.Line.Length > 0)
+                .Select(item => ReadLine(item.Line, item.Number))];
         }
         catch (DecoderFallbackException)
         {
