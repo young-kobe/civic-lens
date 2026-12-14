@@ -124,6 +124,7 @@ if (args is [] or ["--help"] or ["help"])
           relationships draft refresh
           relationships revisions backfill <limit>
           relationships revisions verify
+          relationships retrieve --bundle <dir>
           brief redraft --week <yyyy-MM-dd>
           brief revisions backfill <limit>
           brief revisions verify
@@ -151,6 +152,7 @@ if (args is [] or ["--help"] or ["help"])
         actions text measure calls the paid model and needs CIVIC_LENS_DATABASE, CIVIC_LENS_REVIEW_OWNER, CIVIC_LENS_ARTIFACT_DIRECTORY, CIVIC_LENS_ISSUES_CONFIG, and ANTHROPIC_API_KEY.
         actions text measure stops before a call that could pass the token cap, writes a report under artifacts/action-text-measure, and writes no database row.
         actions text backfill needs CIVIC_LENS_ARTIFACT_DIRECTORY and CIVIC_LENS_ISSUES_CONFIG. It calls no model.
+        relationships retrieve calls no model and needs no database. It writes a report under artifacts/relationship-retrieval.
         bills text backfill also needs CIVIC_LENS_COLLECTION_CONFIG with an enabled congress-bill-text source. It refuses while action draft jobs are pending.
         executive-actions text backfill also needs CIVIC_LENS_COLLECTION_CONFIG with an enabled federal-register-text source. It refuses while Federal Register jobs are pending.
         votes text backfill needs CIVIC_LENS_ARTIFACT_DIRECTORY and CIVIC_LENS_ISSUES_CONFIG. It calls no model.
@@ -210,7 +212,7 @@ if (args is not (["db", "migrate"] or ["validate", _] or ["collect", _, _, _, _]
     or ["discovery", "get", _] or ["discovery", "admit", _, _, _, _]
     or ["receipts", "list", _] or ["receipts", "replay", _, _]) && !CollectionJobCommand.Matches(args) &&
     !CollectionWorkerCommand.Matches(args) && !WorkerHealthCommand.Matches(args) && !DocumentCommand.Matches(args) && !ReleaseCommand.Matches(args) &&
-    !AnalysisCommand.Matches(args) && !StatementCommand.Matches(args) && !ActionCommand.Matches(args) && !VoteCommand.Matches(args) && !ExecutiveActionCommand.Matches(args) && !DocumentChangeCommand.Matches(args) && !RelationshipCommand.Matches(args) && !BillBackfillCommand.Matches(args) && !BriefCommand.Matches(args) && !RosterCommand.Matches(args) && !PeopleCommand.Matches(args))
+    !AnalysisCommand.Matches(args) && !StatementCommand.Matches(args) && !ActionCommand.Matches(args) && !VoteCommand.Matches(args) && !ExecutiveActionCommand.Matches(args) && !DocumentChangeCommand.Matches(args) && !RelationshipCommand.Matches(args) && !RelationshipRetrieveCommand.Matches(args) && !BillBackfillCommand.Matches(args) && !BriefCommand.Matches(args) && !RosterCommand.Matches(args) && !PeopleCommand.Matches(args))
 {
     Console.Error.WriteLine("Unknown command. Use --help.");
     return 2;
@@ -420,6 +422,13 @@ try
         var documentChanges = new DocumentChangeCommand(new BackfillRevisions(backfillStore), new VerifyRevisions(backfillStore), owner);
         executing = true;
         return await documentChanges.ExecuteAsync(args, cancellation.Token);
+    }
+
+    if (RelationshipRetrieveCommand.Matches(args))
+    {
+        executing = true;
+        return await RelationshipRetrieveCommand.ExecuteAsync(args, new RetrieveRelationshipCandidates(new FileRetrievalBundleReader()), Path.GetFullPath("artifacts"),
+            Console.Out, Console.Error, TimeProvider.System, cancellation.Token);
     }
 
     if (RelationshipCommand.Matches(args))
