@@ -16,25 +16,21 @@ public static class OfficialSourceCoveragePolicy
         return hasLatestFailure ? PublishedSourceCoverageStatus.Degraded : PublishedSourceCoverageStatus.Active;
     }
 
-    /// <summary>Returns enabled non-API watched sources covering each configured person on the given UTC day, using <see cref="CollectionConfiguration.CoveredPersonIdsOf"/>.</summary>
-    public static ImmutableDictionary<string, ImmutableArray<OfficialStatementSource>> StatementSourcesOf(CollectionConfiguration configuration, DateOnly asOf)
+    /// <summary>Returns the IDs of enabled non-API watched sources covering each configured person on the given UTC day, using <see cref="CollectionConfiguration.CoveredPersonIdsOf"/>.</summary>
+    public static ImmutableDictionary<string, ImmutableArray<string>> StatementSourcesOf(CollectionConfiguration configuration, DateOnly asOf)
     {
         ArgumentNullException.ThrowIfNull(configuration);
-        var byOfficial = new Dictionary<string, Dictionary<string, OfficialStatementSource>>(StringComparer.Ordinal);
+        var byOfficial = new Dictionary<string, SortedSet<string>>(StringComparer.Ordinal);
         foreach (var source in configuration.Sources)
         {
             if (!source.Enabled || source.ApiParser is not null) continue;
-            var target = new OfficialStatementSource(source.Id, source.Url);
             foreach (var personId in configuration.CoveredPersonIdsOf(source, asOf))
             {
                 if (!byOfficial.TryGetValue(personId, out var sources))
-                    byOfficial[personId] = sources = new Dictionary<string, OfficialStatementSource>(StringComparer.Ordinal);
-                sources[source.Id] = target;
+                    byOfficial[personId] = sources = new SortedSet<string>(StringComparer.Ordinal);
+                sources.Add(source.Id);
             }
         }
-        return byOfficial.ToImmutableDictionary(
-            pair => pair.Key,
-            pair => pair.Value.Values.OrderBy(item => item.SourceId, StringComparer.Ordinal).ToImmutableArray(),
-            StringComparer.Ordinal);
+        return byOfficial.ToImmutableDictionary(pair => pair.Key, pair => pair.Value.ToImmutableArray(), StringComparer.Ordinal);
     }
 }

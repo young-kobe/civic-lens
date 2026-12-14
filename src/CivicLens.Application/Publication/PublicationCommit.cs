@@ -30,7 +30,7 @@ public sealed record PublicationCommit(int ReleaseNumber, int? BaseReleaseNumber
 
     public ImmutableArray<CorrectionHistoryBinding> CorrectionHistories { get; init; } = [];
 
-    /// <summary>Enabled statement sources and root URLs configured for each official at publish time.</summary>
-    public ImmutableDictionary<string, ImmutableArray<OfficialStatementSource>> OfficialStatementSources { get; init; } =
-        ImmutableDictionary<string, ImmutableArray<OfficialStatementSource>>.Empty;
+    /// <summary>The IDs of enabled statement sources configured for each official at publish time.</summary>
+    public ImmutableDictionary<string, ImmutableArray<string>> OfficialStatementSources { get; init; } =
+        ImmutableDictionary<string, ImmutableArray<string>>.Empty;
 }

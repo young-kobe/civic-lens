@@ -8,7 +8,8 @@ namespace CivicLens.Infrastructure.Publication;
 
 /// <summary>
 /// Writes one immutable source-coverage snapshot row for each official in a release.
-/// Aggregates root-check attempts (<c>requested_url = root_url</c>) inside the publish transaction so child article captures never mask a failing discovery source and public readers stay isolated to <c>public_api.official_coverage</c>.
+/// Aggregates root-check attempts inside the publish transaction so child article captures never mask a failing discovery source and public readers stay isolated to <c>public_api.official_coverage</c>.
+/// A root check is an attempt of a job with <c>is_root</c>, which <c>CollectionJobDefinition.IsRoot()</c> sets.
 /// </summary>
 internal static class ReleaseOfficialCoverage
 {
@@ -20,34 +21,32 @@ internal static class ReleaseOfficialCoverage
          ORDER BY o.official_id
         """;
 
-    // An attempt has no link to its job. CollectionJobDefinition.IsRoot() owns the rule: a root check requests the root URL of its source.
     private const string ReadAttemptSummarySql = """
         SELECT a.source_id AS "SourceId",
                max(a.observed_at_utc_ticks) FILTER (WHERE a.outcome IN ('captured', 'notModified')) AS "LastSuccessTicks",
-               coalesce(bool_or(a.observed_at_utc_ticks >= {2} AND a.outcome IN ('captured', 'notModified')), false) AS "RecentSuccess",
+               coalesce(bool_or(a.observed_at_utc_ticks >= {1} AND a.outcome IN ('captured', 'notModified')), false) AS "RecentSuccess",
                coalesce((array_agg(a.outcome ORDER BY a.observed_at_utc_ticks DESC, a.attempt_id DESC))[1] NOT IN ('captured', 'notModified'), false) AS "LatestFailed"
-          FROM unnest({0}::text[], {1}::text[]) AS s(source_id, root_url)
-          JOIN collection_attempts a ON a.source_id = s.source_id AND a.requested_url = s.root_url
+          FROM collection_attempts a
+          JOIN collection_job_attempts ja ON ja.attempt_id = a.attempt_id
+          JOIN collection_jobs j ON j.job_id = ja.job_id AND j.is_root
+         WHERE a.source_id = ANY({0}::text[])
          GROUP BY a.source_id
         """;
 
     public static async Task FillAsync(CollectionAttemptDbContext db, int releaseNumber, DateTimeOffset publishedAtUtc,
-        ImmutableDictionary<string, ImmutableArray<OfficialStatementSource>> statementSources, CancellationToken cancellationToken)
+        ImmutableDictionary<string, ImmutableArray<string>> statementSources, CancellationToken cancellationToken)
     {
         var officials = await db.Database.SqlQueryRaw<OfficialStatementCountRow>(ReadOfficialsSql, releaseNumber).ToArrayAsync(cancellationToken);
         if (officials.Length == 0) return;
 
         var sources = officials
             .SelectMany(item => statementSources.TryGetValue(item.OfficialId, out var list) ? list : [])
-            .DistinctBy(item => item.SourceId, StringComparer.Ordinal)
+            .Distinct(StringComparer.Ordinal)
             .ToArray();
         var windowStartTicks = publishedAtUtc.AddDays(-OfficialSourceCoveragePolicy.WindowDays).UtcTicks;
         var summaries = sources.Length == 0
             ? new Dictionary<string, SourceAttemptSummary>(StringComparer.Ordinal)
-            : (await db.Database.SqlQueryRaw<SourceAttemptSummary>(ReadAttemptSummarySql,
-                    sources.Select(item => item.SourceId).ToArray(),
-                    sources.Select(item => item.RootUrl).ToArray(),
-                    windowStartTicks).ToArrayAsync(cancellationToken))
+            : (await db.Database.SqlQueryRaw<SourceAttemptSummary>(ReadAttemptSummarySql, sources, windowStartTicks).ToArrayAsync(cancellationToken))
                 .ToDictionary(row => row.SourceId, StringComparer.Ordinal);
 
         foreach (var official in officials)
@@ -58,7 +57,7 @@ internal static class ReleaseOfficialCoverage
             var latestFailed = false;
             foreach (var source in configured)
             {
-                if (!summaries.TryGetValue(source.SourceId, out var summary)) continue;
+                if (!summaries.TryGetValue(source, out var summary)) continue;
                 if (summary.LastSuccessTicks is { } ticks && (lastSuccessTicks is null || ticks > lastSuccessTicks))
                     lastSuccessTicks = ticks;
                 if (summary.RecentSuccess) recentSuccess = true;

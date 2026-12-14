@@ -75,7 +75,7 @@ public sealed class OfficialSourceCoveragePolicyTests
 
         var map = OfficialSourceCoveragePolicy.StatementSourcesOf(config, new DateOnly(2026, 6, 1));
 
-        Assert.Equal<OfficialStatementSource>([new("warren-rss", "https://www.warren.senate.gov/rss")], map["warren"]);
+        Assert.Equal<string>(["warren-rss"], map["warren"]);
         Assert.False(map.ContainsKey("markey"));
     }
 }

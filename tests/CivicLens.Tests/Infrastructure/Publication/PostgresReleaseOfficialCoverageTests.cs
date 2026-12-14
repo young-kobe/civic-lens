@@ -43,6 +43,13 @@ public sealed class PostgresReleaseOfficialCoverageTests(PostgresCollection post
                 ('child-ok', 'warren-rss', '{childUrl}', '{childUrl}', {now.AddHours(-1).UtcTicks}, 'captured', true, 200, ARRAY[]::text[], false, '{sha}', 0);
             INSERT INTO collection_attempts (attempt_id, source_id, requested_url, final_url, observed_at_utc_ticks, outcome, has_response, has_sent_validators, failure_code, elapsed_milliseconds)
             VALUES ('root-fail', 'warren-rss', '{rootUrl}', '{rootUrl}', {now.AddDays(-1).UtcTicks}, 'failed', false, false, 'HttpError', 0);
+            INSERT INTO collection_jobs (job_id, idempotency_key, definition_json, source_id, is_root, pacing_key, state, created_at,
+                cancellation_requested, lease_fence)
+            VALUES ('root-job', 'root-key', '{"{}"}', 'warren-rss', TRUE, 'warren-rss', 'Succeeded', 0, FALSE, 0),
+                   ('child-job', 'child-key', '{"{}"}', 'warren-rss', FALSE, 'warren-rss', 'Succeeded', 0, FALSE, 0);
+            {JobAttemptSql.Insert("'root-ok'", "'root-job'", "1", "0", completedAt: 1)};
+            {JobAttemptSql.Insert("'root-fail'", "'root-job'", "2", "0", outcome: "PermanentFailure", completedAt: 1)};
+            {JobAttemptSql.Insert("'child-ok'", "'child-job'", "1", "0", completedAt: 1)};
             """);
 
         var names = ReleaseNameFixtures.None with
@@ -53,8 +60,8 @@ public sealed class PostgresReleaseOfficialCoverageTests(PostgresCollection post
         {
             Withdrawals = [],
             Names = names,
-            OfficialStatementSources = ImmutableDictionary<string, ImmutableArray<OfficialStatementSource>>.Empty
-                .Add("warren", [new OfficialStatementSource("warren-rss", rootUrl)])
+            OfficialStatementSources = ImmutableDictionary<string, ImmutableArray<string>>.Empty
+                .Add("warren", ["warren-rss"])
         };
         await publications.CommitAsync("auth0|owner", commit, "coverage-root-check", new string('1', 64), CancellationToken.None);
 
