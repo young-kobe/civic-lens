@@ -1,4 +1,4 @@
-"""Read only the public inputs named in the study manifest."""
+"""Read the inputs named in the study manifest. A private file has no URL and must be copied in first."""
 import hashlib
 import json
 from html.parser import HTMLParser
