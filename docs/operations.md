@@ -309,7 +309,7 @@ One baseline migration, `20261116204947_InitialSchema`, replaced the older migra
 - A history that holds the baseline ID: the step does nothing. A second `db migrate` is therefore safe.
 - Any other history: the command prints the count and the newest ID, exits with code 1, and changes nothing.
 
-An image from before the squash cannot run its migrations on the new history. To roll back past the squash, restore a backup from before it, then deploy the old image. Do not merge a migration PR that branched before the squash. A development database from before the squash follows [Dev database reset](#dev-database-reset).
+An image from before the squash cannot run its migrations on the new history. To roll back past the squash, restore a backup from before it, then deploy the old image. Do not merge a migration PR that branched before the squash. When `db migrate` refuses an unknown history, deploy the last pre-squash version `4969ed76`, run `db migrate`, then deploy the new version again. Nothing changes before the refusal. For a development database, check out `4969ed76` and run `make migrate`, or follow [Dev database reset](#dev-database-reset).
 
 `tools/compare-squash-schema.py` builds database A from the chain at `4969ed76` and database B from the working tree, each in its own Postgres container. It compares the schema dump with sorted columns, the views, the relation options, the functions, the triggers, the indexes, the roles, and the grants. It needs Docker, git, and the .NET SDK, and it never reads production:
 
@@ -731,9 +731,9 @@ The owner measures the text prompt before the setting goes on. The command calls
 dotnet run --no-build --configuration Release --project src/CivicLens.Host -- actions text measure 1500000 config/action-text-measure-bills.json
 ```
 
-To measure the key terms, set `CIVIC_LENS_ACTION_DRAFTING_KEY_TERMS=1` for the same command. Set the same value for the worker and for the `analysis` and `actions` commands, because the setting decides which drafts are stale. The first argument is the spend cap in tokens. The command refuses to start without it. It stops before a call that could pass the cap. Each call of a 60,000 character text reserves about 77,000 tokens, so 20 bills can reserve 1,540,000 tokens. The command writes no database row. It writes the report to `artifacts/action-text-measure/<time>.json`. A bill with no stored text is skipped with its reason. [Text measure](architecture/actions.md#text-measure) defines the report fields. Read each sentence against its quote. Prompts aim for grade 12 and code rejects above 14, so read a passage between them for clarity. A low grade is not enough, because a sentence can be easy to read and say nothing. The prompt keeps the exact term of the bill and explains it in plain words. A sentence must never turn "shall be considered" into "is not treated as", or reverse a condition. `losesFigures` flags a bill whose text has dollar amounts or dates and whose accepted sentences have none, and `missingDates` lists the dates. A year in a section number can cause a false flag. A flag is a prompt to read that bill. It never rejects a draft. Decide from `billsLosingFigures` whether code should reject sentences that drop figures. Put the totals and your reading of the sample on the pull request, before the publish pull request.
+To measure the key terms, set `CIVIC_LENS_ACTION_DRAFTING_KEY_TERMS=1` for the same command. Set the same value for the worker and for the `analysis` and `actions` commands, because the setting decides which drafts are stale. The first argument is the spend cap in tokens. The command refuses to start without it. It stops before a call that could pass the cap. Each call of a 60,000 character text reserves about 77,000 tokens, so 20 bills can reserve 1,540,000 tokens. The command writes no database row. It writes the report to `artifacts/action-text-measure/<time>.json`. A bill with no stored text is skipped with its reason. [Text measure](architecture/actions.md#text-measure) defines the report fields. Read each sentence against its quote. Prompts aim for grade 12 and code rejects above 14, so read a passage between them for clarity. A low grade is not enough, because a sentence can be easy to read and say nothing. The prompt keeps the exact term of the bill and explains it in plain words. A sentence must never turn "shall be considered" into "is not treated as", or reverse a condition. `losesFigures` flags a bill whose text has dollar amounts or dates and whose accepted sentences have none, or the same for dates, and `missingDates` lists the dates. A year in a section number can cause a false flag. A flag is a prompt to read that bill. It never rejects a draft. Decide from `billsLosingFigures` whether code should reject sentences that drop figures. Put the totals and your reading of the sample on the pull request, before the publish pull request.
 
-Drafting uses Claude Haiku 5.5. The first run can spend up to the daily limit on queued candidates. Start with a low limit. The [outcomes](architecture/actions.md#outcomes) table lists every other code.
+Drafting uses Claude Haiku 5.5. The first run can spend up to the daily limit on queued candidates. Start with a low limit. The [outcomes](architecture/actions.md#outcomes) table lists every code.
 
 The commands below need `CIVIC_LENS_DATABASE` and `CIVIC_LENS_REVIEW_OWNER`.
 
@@ -857,11 +857,11 @@ dotnet run --no-build --configuration Release --project src/CivicLens.Host -- ex
 
 Old revisions of six record kinds keep their data in a JSON column. R-63 moves each kind into typed columns and child rows. A revision that current code writes already has them. Every reader of a kind reads the columns, and it fails on a row with null columns with the error "Run the <kind> revision backfill." The kinds are action, executive action, statement, brief, document change, and relationship. Each kind has the two commands `<kind> revisions backfill <limit>` and `<kind> revisions verify`. The commands need `CIVIC_LENS_DATABASE` and `CIVIC_LENS_REVIEW_OWNER`. Votes have no revision backfill.
 
-Run order for every kind: `db migrate`, then `backfill`, then `verify`. Run `backfill` again until `verify` exits 0.
+Run order for every kind: `db migrate`, then `backfill`, then `verify`. Run `backfill` again until `verify` exits 0. A stuck row keeps `verify` at 1, so fix the cause before you run `backfill` again.
 
 `backfill <limit>` moves at most `limit` legacy revisions. It walks the table in key order in batches of 25. Each batch is one short transaction that holds the review lock of the kind. For each row it writes the columns and the child rows, reads the row back inside its savepoint, rebuilds the revision, and compares it to the stored JSON. A row that differs rolls back and is skipped with `RebuildMismatch`. A skipped row keeps its earlier columns and children. Completed rows are skipped on a rerun, so a repeat is safe. The command prints `examined`, `moved`, `skipped`, `skippedByReason`, and the first 50 skipped revision keys and reasons. The reasons are `UnreadableJson`, `InvalidShape`, `RebuildMismatch`, and `database:<constraint>`. The exit code is 1 when any row was skipped. Read the record ID and the reason of a row that stays skipped before you go on. The command does not repair it.
 
-`verify` rebuilds every revision from its rows and compares it to its JSON as trees. It writes nothing and takes no lock. It prints `checked`, `legacy`, `mismatched`, and the first 20 mismatches as record ID, revision number, and JSON key names. It never prints text. A revision whose rows cannot be read shows the field name `columns`. No key is allowed to be absent. The exit code is 1 while `legacy` or `mismatched` is above 0.
+`verify` rebuilds every revision from its rows and compares it to its JSON as trees. It writes nothing and takes no lock. It prints `checked`, `legacy`, `mismatched`, and the first 20 mismatches as record ID, revision number, and JSON key names. It never prints text. A revision whose rows cannot be read shows the field name `columns`. No key is allowed to be absent, except for relationships; see [Relationship revision backfill](#relationship-revision-backfill). The exit code is 1 while `legacy` or `mismatched` is above 0.
 
 On production, `deploy` migrates and then restarts the worker and the review host, so the new code runs from the deploy. Every read of the kind fails until the backfill ends, so run `backfill` right after the deploy. For a manual run, start the new code only when `verify` exits 0.
 
@@ -888,6 +888,8 @@ dotnet run --no-build --configuration Release --project src/CivicLens.Host -- ex
 `backfill` writes the columns and the fact and notice rows. Every executive action read fails until it ends.
 
 ### Executive action disposition target backfill
+
+The shared procedure above does not apply to this backfill. It always exits 0.
 
 The table `executive_action_revision_disposition_targets` holds the typed Amends and Revokes targets of each revision. Current code writes them with each new revision. Revisions from before the target table existed that hold notes need a backfill. The commands need `CIVIC_LENS_DATABASE` and `CIVIC_LENS_REVIEW_OWNER`.
 
@@ -936,7 +938,7 @@ dotnet run --no-build --configuration Release --project src/CivicLens.Host -- re
 dotnet run --no-build --configuration Release --project src/CivicLens.Host -- relationships revisions verify
 ```
 
-`backfill` writes the columns only, and `verify` rebuilds each revision from its columns. A cited statement, action, or vote revision that is not stored gives a `database:` reason. Every relationship read fails until it ends. The stale check does not requeue a pair whose revision still has null columns. It runs in `relationships draft refresh` and after each review decision (`AfterDecisionHooks`), so run `backfill` before both.
+`backfill` writes the columns only, and `verify` rebuilds each revision from its columns. `verify` lets `targetPassageSpan`, `targetRole`, and `speakerOrigin` be absent when they are null. A cited statement, action, or vote revision that is not stored gives a `database:` reason. Every relationship read fails until it ends. The stale check does not requeue a pair whose revision still has null columns. It runs in `relationships draft refresh` and after each review decision (`AfterDecisionHooks`), so run `backfill` before both.
 
 ## Relationship drafting
 
