@@ -7,6 +7,7 @@ using System.Collections.Immutable;
 using CivicLens.Application.Collection.Bills;
 using CivicLens.Application.Publication;
 using CivicLens.Infrastructure.Publication;
+using CivicLens.Tests.Application.Publication;
 using CivicLens.Tests.Fixtures;
 using Npgsql;
 
@@ -323,6 +324,53 @@ public sealed partial class PostgresBillStreamTests
             .PrepareBillHistoriesAsync([capture], default);
         Assert.Equal("119-21", await ScalarWithParametersAsync("SELECT public_law FROM published_bill_histories WHERE detail_job_id = @detail",
             new NpgsqlParameter("detail", newer)));
+    }
+
+    [Fact]
+    public async Task AProjectedHistoryStoresTheFurthestStageThatALaterReferralNeverLowers()
+    {
+        var detailJobId = await ProjectHistoryAsync("furthest-stage-history", [
+            HistoryAction("Passed/agreed to in House: On passage Passed by voice vote."), HistoryAction("Referred to the Committee on Finance.")]);
+
+        Assert.Equal("PassedOneChamber", await ScalarWithParametersAsync("SELECT furthest_stage FROM published_bill_histories WHERE detail_job_id = @detail",
+            new NpgsqlParameter("detail", detailJobId)));
+    }
+
+    [Fact]
+    public async Task TheBackfillOfFurthestStagesFillsOnlyNullStagesFromTheCopiedActionsAndARerunChangesNothing()
+    {
+        var detailJobId = await ProjectHistoryAsync("furthest-stage-backfill", [
+            HistoryAction("Presented to President."), HistoryAction("Referred to the Committee on Finance.")]);
+        await ExecuteAsync(connectionString, """
+            INSERT INTO published_bill_histories (detail_job_id, projection_version, source_id, congress, bill_type, bill_number, observed_at_utc_ticks, action_count)
+            SELECT detail_job_id, 2, source_id, congress, bill_type, bill_number, observed_at_utc_ticks, 0 FROM published_bill_histories WHERE projection_version = 1;
+            UPDATE published_bill_histories SET furthest_stage = NULL WHERE projection_version = 1;
+            """);
+        var scenario = new PublicationScenario();
+        var backfill = StoredColumnsBackfills.WithoutRosters(
+            PostgresPublicationStore.FromConnectionString(connectionString, TestCodeVersion.Current), scenario.Releases, scenario.Votes);
+
+        var first = await backfill.ExecuteAsync(PublicationScenario.Owner);
+        var stages = await ScalarWithParametersAsync(
+            "SELECT string_agg(projection_version || '=' || furthest_stage, ',' ORDER BY projection_version) FROM published_bill_histories WHERE detail_job_id = @detail",
+            new NpgsqlParameter("detail", detailJobId));
+        await ExecuteAsync(connectionString, "UPDATE published_bill_histories SET furthest_stage = 'BecameLaw'");
+        var second = await backfill.ExecuteAsync(PublicationScenario.Owner);
+
+        Assert.Equal((2, 0), (first.BillHistoryStagesFilled, second.BillHistoryStagesFilled));
+        Assert.Equal("1=PassedBothChambers,2=Introduced", stages);
+        Assert.Equal(2L, await ScalarAsync("SELECT count(*) FROM published_bill_histories WHERE furthest_stage = 'BecameLaw'"));
+    }
+
+    private async Task<string> ProjectHistoryAsync(string idempotencyKey, CongressBillAction[] actions)
+    {
+        await DraftForReviewAsync(UpdatedAt, DraftableOutput);
+        var newer = await EnqueueDetailAsync(idempotencyKey);
+        var detail = await AdmitDetailAsync(newer, DetailBill(UpdatedAt.AddDays(1), cosponsors: 0), BillGateOutcome.Passed(BillGateReason.CoveredSponsor));
+        await AdmitActionsAsync(detail.Jobs.Single(job => job.Url.Contains("/actions?")).JobId, new CongressBillActionsPage(actions, null));
+        var capture = Assert.Single(await ReadBillInputsAsync([RecordId])).History!;
+        await PostgresPublicationStore.FromConnectionString(connectionString, TestCodeVersion.Current).PrepareBillHistoriesAsync([capture], default);
+        return newer;
     }
 
     [Fact]

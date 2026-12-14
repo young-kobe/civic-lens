@@ -210,6 +210,18 @@ public sealed partial class PostgresPublicationStore : IPublicationStore
         return await ReleaseBillStatusRows.FillStagesAsync(db, gaps, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<BillHistoryStageGap>> ReadBillHistoryStageGapsAsync(BillHistoryStageGap? after, int limit, CancellationToken cancellationToken)
+    {
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
+        return await PublishedBillHistories.ReadStageGapsAsync(db, after, limit, cancellationToken);
+    }
+
+    public async Task<int> FillBillHistoryStagesAsync(IReadOnlyCollection<BillHistoryStageGap> gaps, CancellationToken cancellationToken)
+    {
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
+        return await PublishedBillHistories.FillStagesAsync(db, gaps, cancellationToken);
+    }
+
     public async Task<int> AddVoteBillsAsync(int releaseNumber, IReadOnlyCollection<ReleaseVoteBill> voteBills, CancellationToken cancellationToken)
     {
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);

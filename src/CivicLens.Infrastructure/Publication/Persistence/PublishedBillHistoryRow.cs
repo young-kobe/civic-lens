@@ -1,3 +1,5 @@
+using CivicLens.Publication.Contracts;
+
 namespace CivicLens.Infrastructure.Publication.Persistence;
 
 internal sealed class PublishedBillHistoryRow
@@ -11,4 +13,5 @@ internal sealed class PublishedBillHistoryRow
     public long ObservedAtUtcTicks { get; set; }
     public int ActionCount { get; set; }
     public string? PublicLaw { get; set; }
+    public BillFurthestStage? FurthestStage { get; set; }
 }

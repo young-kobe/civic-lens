@@ -61,6 +61,12 @@ internal sealed class InterceptingPublicationStore(IPublicationStore inner) : IP
     public Task<IReadOnlyList<BillStatusGap>> ReadBillStatusGapsAsync(BillStatusGap? after, int limit, CancellationToken cancellationToken) =>
         inner.ReadBillStatusGapsAsync(after, limit, cancellationToken);
 
+    public Task<IReadOnlyList<BillHistoryStageGap>> ReadBillHistoryStageGapsAsync(BillHistoryStageGap? after, int limit, CancellationToken cancellationToken) =>
+        inner.ReadBillHistoryStageGapsAsync(after, limit, cancellationToken);
+
+    public Task<int> FillBillHistoryStagesAsync(IReadOnlyCollection<BillHistoryStageGap> gaps, CancellationToken cancellationToken) =>
+        inner.FillBillHistoryStagesAsync(gaps, cancellationToken);
+
     public Task<int> FillBillStatusStagesAsync(IReadOnlyCollection<BillStatusGap> gaps, CancellationToken cancellationToken) =>
         inner.FillBillStatusStagesAsync(gaps, cancellationToken);
 

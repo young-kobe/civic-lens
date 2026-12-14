@@ -11,6 +11,7 @@ namespace CivicLens.Application.Publication;
 /// <param name="BillStatusesFilled">The bill status rows that got a stage.</param>
 /// <param name="RosterLastNamesFilled">The rows of the latest roster snapshots that got a last name from their saved capture.</param>
 /// <param name="OfficialSortNamesFilled">The release official rows that got a sort name.</param>
+/// <param name="BillHistoryStagesFilled">The published bill histories that got a furthest stage.</param>
 public sealed record StoredColumnsBackfillResult(int VoteRevisionsExamined, int VoteRevisionsWritten, int OpenVoteRevisionsWithoutKeptFile,
     int ClosedVoteRevisionsWithoutKeptFile, int OfficialPhotoPathsFilled, int EntryCongressesFilled, int VoteBillLinksFilled, int ReleasesWithUnreadableManifest,
-    int BillStatusesFilled, int RosterLastNamesFilled, int OfficialSortNamesFilled);
+    int BillStatusesFilled, int RosterLastNamesFilled, int OfficialSortNamesFilled, int BillHistoryStagesFilled);

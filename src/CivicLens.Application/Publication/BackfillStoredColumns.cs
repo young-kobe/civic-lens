@@ -14,7 +14,7 @@ namespace CivicLens.Application.Publication;
 /// list never changes them. A revision with no kept file stays unwritten. An official takes the photo path of the officials file of its release.
 /// The latest roster snapshots take their last names from their saved captures first. Then an official of any release takes the sort name that
 /// <see cref="PublicationOfficials"/> gives from those rosters. A release never stored the roster it read, so an old release takes the names of the latest roster. An entry takes
-/// <see cref="ReleaseRecordOrder.CongressOf(DateOnly?, DateTimeOffset)"/>. A release takes the vote links of <see cref="ReleaseVoteBills"/> over its manifest. A bill status row takes <see cref="BillStatusMeaning.StageOf"/> of its text and bill type. A release whose folder is gone is skipped. A release whose manifest cannot be read is skipped and counted. Every write fills only what is not filled yet, so a second run changes nothing.
+/// <see cref="ReleaseRecordOrder.CongressOf(DateOnly?, DateTimeOffset)"/>. A release takes the vote links of <see cref="ReleaseVoteBills"/> over its manifest. A bill status row takes <see cref="BillStatusMeaning.StageOf"/> of its text and bill type. A published bill history takes <see cref="BillHistoryRules.FurthestStage"/> of its copied actions. A release whose folder is gone is skipped. A release whose manifest cannot be read is skipped and counted. Every write fills only what is not filled yet, so a second run changes nothing.
 /// Work runs in batches of <see cref="BatchSize"/> rows.
 /// </summary>
 public sealed class BackfillStoredColumns(IPublicationStore publications, IReleaseDirectory releases, IVoteReviewStore votes,
@@ -33,8 +33,9 @@ public sealed class BackfillStoredColumns(IPublicationStore publications, IRelea
         var congresses = await BackfillCongressesAsync(cancellationToken);
         var voteBills = await BackfillVoteBillsAsync(releaseRows, cancellationToken);
         var billStatuses = await BackfillBillStatusesAsync(cancellationToken);
+        var historyStages = await BackfillBillHistoryStagesAsync(cancellationToken);
         return new(revisions.Examined, revisions.Written, revisions.OpenWithoutFile, revisions.ClosedWithoutFile, photos, congresses, voteBills.Filled, voteBills.UnreadableManifests,
-            billStatuses, lastNames, sortNames);
+            billStatuses, lastNames, sortNames, historyStages);
     }
 
     private async Task<(int Examined, int Written, int OpenWithoutFile, int ClosedWithoutFile)> BackfillVotesAsync(PublicationReleaseSummary[] releaseRows,
@@ -116,6 +117,18 @@ public sealed class BackfillStoredColumns(IPublicationStore publications, IRelea
         while (await publications.ReadBillStatusGapsAsync(last, BatchSize, cancellationToken) is { Count: > 0 } batch)
         {
             filled += await publications.FillBillStatusStagesAsync(batch, cancellationToken);
+            last = batch[^1];
+        }
+        return filled;
+    }
+
+    private async Task<int> BackfillBillHistoryStagesAsync(CancellationToken cancellationToken)
+    {
+        var filled = 0;
+        BillHistoryStageGap? last = null;
+        while (await publications.ReadBillHistoryStageGapsAsync(last, BatchSize, cancellationToken) is { Count: > 0 } batch)
+        {
+            filled += await publications.FillBillHistoryStagesAsync(batch, cancellationToken);
             last = batch[^1];
         }
         return filled;
