@@ -28,15 +28,25 @@ public sealed class CandidateSetDigestTests
     }
 
     [Fact]
-    public async Task TheReportDigestCoversTheJoinedListThatTheReportHolds()
+    public async Task TheReportDigestCoversExactlyTheTruncatedJoinedListThatTheReportHolds()
     {
         var retrievalCase = new RetrievalCase("c", Cutoff, "source.html", "label", "unique pelican", []);
-        var bundle = LexicalRetrievalTests.Bundle(new RetrievalCaseSet([retrievalCase], [new DatedDocument("119s5es", Cutoff)], []));
+        var sections = string.Concat(Enumerable.Range(1, 25).Select(n => $"<section><enum>{n}.</enum><text>unique pelican {n}</text></section>"));
+        var documents = new Dictionary<string, byte[]>
+        {
+            [$"{LexicalRetrievalTests.Edition}.xml"] = LexicalRetrievalTests.Bytes($"<bill><legis-body>{sections}</legis-body></bill>"),
+            ["roll7.xml"] = LexicalRetrievalTests.Senate("S. 5", "pelican amendment")
+        };
+        var cases = new RetrievalCaseSet([retrievalCase], [new DatedDocument(LexicalRetrievalTests.Edition, Cutoff)], [new DatedDocument("roll7", Cutoff)]);
+        var bundle = new RetrievalBundle(new string('a', 64), new string('b', 64), cases, documents);
 
         var report = (await new RetrieveRelationshipCandidates(new FixedReader(bundle)).ExecuteAsync("unused", CancellationToken.None)).Cases.Single();
+        var fullJoined = new LexicalRetrieval(RetrievalCorpus.Build(bundle), bundle.Cases).Retrieve(retrievalCase).Bm25PlusVote;
 
-        Assert.NotEmpty(report.Bm25PlusVote);
-        Assert.Equal(CandidateSetDigest.Compute(LexicalRetrieval.RetrievalMethodVersion, Cutoff, report.Bm25PlusVote), report.CandidateSetDigest);
+        Assert.True(fullJoined.Length > RetrieveRelationshipCandidates.ReportDepth);
+        Assert.NotEqual(report.Bm25, report.Bm25PlusVote);
+        Assert.Equal(RetrieveRelationshipCandidates.ReportDepth, report.Bm25PlusVote.Length);
+        Assert.Equal(CandidateSetDigest.Compute(LexicalRetrieval.RetrievalMethodVersion, Cutoff, fullJoined.Take(RetrieveRelationshipCandidates.ReportDepth)), report.CandidateSetDigest);
     }
 
     private sealed class FixedReader(RetrievalBundle bundle) : IRetrievalBundleReader
