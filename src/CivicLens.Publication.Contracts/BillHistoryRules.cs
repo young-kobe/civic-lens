@@ -29,7 +29,7 @@ public static partial class BillHistoryRules
     /// because their wording for an agreed resolution is a separate decision. A simple resolution has one chamber, so an agreement there is its passage.
     /// A text that starts with "Failed of passage" or "not agreed to" never matches.
     /// </summary>
-    public static PublishedChamber? ResolutionAgreedIn(string text) =>
+    private static PublishedChamber? ResolutionAgreedIn(string text) =>
         ResolutionAgreement().Match(text) is { Success: true } match ? Chamber(match.Groups["chamber"].Value) : null;
 
     /// <summary>The chamber that agrees to the changes of the other chamber in the text, or null. A text that says "disagree" or "not agreed" never counts.</summary>
