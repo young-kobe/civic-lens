@@ -1,4 +1,4 @@
-"""Read only the public inputs named in the study manifest."""
+"""Read the inputs named in the study manifest. A private file has no URL and must be copied in first."""
 import hashlib
 import json
 from html.parser import HTMLParser
@@ -76,7 +76,10 @@ if __name__ == "__main__":
         directory.mkdir(exist_ok=True, parents=True)
         for key, source in SOURCES.items():
             path = directory / key
-            if not path.exists():
+            if "url" not in source:
+                if not path.exists():
+                    raise SystemExit(f"{key} is a private export with no URL. Copy it into {directory} first.")
+            elif not path.exists():
                 request = Request(source["url"], headers={"User-Agent": "CivicLens research replay"})
                 with urlopen(request, timeout=60) as response:
                     body = response.read()

@@ -967,6 +967,8 @@ dotnet run --no-build --configuration Release --project src/CivicLens.Host -- re
 
 The command replays the lexical retrieval baseline of the Connected Records pilot over a folder of pinned inputs. It needs no database and no key, and it calls no model. [Statements](architecture/statements.md#relationship-retrieval-baseline) holds the method.
 
+Copy the private bill metadata file `release-1533-bill-texts.tsv` into the bundle folder first. It comes from the frozen Release 1533 export, which stays outside Git ([D-22](roadmap.md#pending-decisions)). It has no public URL, and `inputs.py` stops when it is missing.
+
 ```sh
 python3 -I docs/connected-records/experiments/evidence-trials/inputs.py /path/to/bundle
 cp docs/connected-records/experiments/evidence-trials/sources.json docs/connected-records/experiments/evidence-trials/cases.json /path/to/bundle

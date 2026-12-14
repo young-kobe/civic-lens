@@ -10,6 +10,7 @@ public sealed class FileRetrievalBundleReaderTests : IDisposable
 {
     private const string Quote = "second paragraph";
     private const string Page = "<html><p>first</p><p>the second paragraph &amp; more</p></html>";
+    private const string BillTexts = "119|s|5|2025-01-10|Pelican Act|Wildlife|A summary.\n";
     private const string Vote = "<roll_call_vote><congress>119</congress></roll_call_vote>";
     private readonly string directory = Directory.CreateTempSubdirectory("retrieval-bundle").FullName;
 
@@ -23,9 +24,10 @@ public sealed class FileRetrievalBundleReaderTests : IDisposable
         var bundle = await new FileRetrievalBundleReader().ReadAsync(directory, CancellationToken.None);
 
         Assert.Equal("roll3", Assert.Single(bundle.Cases.Votes).Key);
-        Assert.Equal(["roll3.xml"], bundle.Documents.Keys);
+        Assert.Equal([BillMetadataFile.Name, "roll3.xml"], bundle.Documents.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(Encoding.UTF8.GetBytes(BillTexts), bundle.Documents[BillMetadataFile.Name]);
         Assert.Equal(Encoding.UTF8.GetBytes(Vote), bundle.Documents["roll3.xml"]);
-        Assert.Equal(Hex($"extra.bin {Hex("large file")}\npage.html {ParagraphDigest()}\nroll3.xml {Hex(Vote)}\n"), bundle.ManifestSha256);
+        Assert.Equal(Hex($"extra.bin {Hex("large file")}\npage.html {ParagraphDigest()}\n{BillMetadataFile.Name} {Hex(BillTexts)}\nroll3.xml {Hex(Vote)}\n"), bundle.ManifestSha256);
         Assert.Equal(Hex(File.ReadAllBytes(Path.Combine(directory, "cases.json"))), bundle.CasesSha256);
     }
 
@@ -61,6 +63,20 @@ public sealed class FileRetrievalBundleReaderTests : IDisposable
         Assert.Contains("Ambiguous or missing quote in page.html", refusal.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task ATamperedBillMetadataFileIsRefusedAndAnUnpinnedOneToo()
+    {
+        File.WriteAllText(Path.Combine(directory, BillMetadataFile.Name), BillTexts.Replace("Pelican", "Eagle", StringComparison.Ordinal));
+        var tampered = await Assert.ThrowsAsync<RetrievalBundleException>(() => new FileRetrievalBundleReader().ReadAsync(directory, CancellationToken.None));
+
+        File.Delete(Path.Combine(directory, "sources.json"));
+        File.WriteAllText(Path.Combine(directory, "sources.json"), JsonSerializer.Serialize(new Dictionary<string, object>()));
+        var unpinned = await Assert.ThrowsAsync<RetrievalBundleException>(() => new FileRetrievalBundleReader().ReadAsync(directory, CancellationToken.None));
+
+        Assert.Contains($"Source bytes changed for {BillMetadataFile.Name}", tampered.Message, StringComparison.Ordinal);
+        Assert.Contains(BillMetadataFile.Name, unpinned.Message, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("extra.bin", "Missing 1 pinned bundle files")]
     [InlineData("cases.json", "has no cases.json")]
@@ -79,6 +95,7 @@ public sealed class FileRetrievalBundleReaderTests : IDisposable
         File.WriteAllText(Path.Combine(directory, "extra.bin"), "large file");
         File.WriteAllText(Path.Combine(directory, "page.html"), Page);
         File.WriteAllText(Path.Combine(directory, "roll3.xml"), Vote);
+        File.WriteAllText(Path.Combine(directory, BillMetadataFile.Name), BillTexts);
         File.WriteAllText(Path.Combine(directory, "cases.json"), JsonSerializer.Serialize(new
         {
             retrieval = new[] { new object[] { "case", "2025-01-20", "page.html", "label", Quote, Array.Empty<string>() } },
@@ -89,7 +106,8 @@ public sealed class FileRetrievalBundleReaderTests : IDisposable
         {
             ["extra.bin"] = new { url = "https://example.invalid/extra", sha256 = Hex("large file") },
             ["page.html"] = new { url = "https://example.invalid/page", paragraph_sha256 = ParagraphDigest() },
-            ["roll3.xml"] = new { url = "https://example.invalid/roll3", sha256 = Hex(Vote) }
+            ["roll3.xml"] = new { url = "https://example.invalid/roll3", sha256 = Hex(Vote) },
+            [BillMetadataFile.Name] = new { sha256 = Hex(BillTexts) }
         }));
     }
 

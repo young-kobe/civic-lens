@@ -68,7 +68,11 @@ public sealed class RelationshipRetrieveCommandTests : IDisposable
         var cases = new RetrievalCaseSet([new RetrievalCase("case", new DateOnly(2025, 1, 20), "x.html", "label", "pelican", [])],
             [new DatedDocument("119s5es", new DateOnly(2025, 1, 20))], []);
         var xml = "<bill><section><enum>1.</enum><text>pelican</text></section></bill>"u8.ToArray();
-        return new RetrievalBundle(new string('a', 64), new string('b', 64), cases, new Dictionary<string, byte[]> { ["119s5es.xml"] = xml });
+        return new RetrievalBundle(new string('a', 64), new string('b', 64), cases, new Dictionary<string, byte[]>
+        {
+            ["119s5es.xml"] = xml,
+            [BillMetadataFile.Name] = "119|s|5|2025-01-10|Pelican Act|Wildlife|A summary.\n"u8.ToArray()
+        });
     }
 
     private sealed class StubReader(RetrievalBundle? bundle) : IRetrievalBundleReader
