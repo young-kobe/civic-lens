@@ -6,7 +6,7 @@ namespace CivicLens.Tests.Application.Relationships;
 
 public sealed class LexicalRetrievalTests
 {
-    private const string Edition = "119s5es";
+    internal const string Edition = "119s5es";
     private static readonly DateOnly EditionDate = new(2025, 1, 20);
 
     [Fact]
@@ -93,10 +93,10 @@ public sealed class LexicalRetrievalTests
         return new RetrievalBundle(new string('a', 64), new string('b', 64), cases, documents);
     }
 
-    private static byte[] Senate(string measure, string question) => Bytes($"""
+    internal static byte[] Senate(string measure, string question) => Bytes($"""
         <roll_call_vote><congress>119</congress><amendment><amendment_to_document_number>{measure}</amendment_to_document_number></amendment>
         <vote_question_text>{question}</vote_question_text><vote_document_text>text</vote_document_text><vote_result_text>Passed</vote_result_text></roll_call_vote>
         """);
 
-    private static byte[] Bytes(string xml) => Encoding.UTF8.GetBytes(xml);
+    internal static byte[] Bytes(string xml) => Encoding.UTF8.GetBytes(xml);
 }
