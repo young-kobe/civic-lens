@@ -1,4 +1,5 @@
 using CivicLens.Infrastructure.Collection.BillStream;
+using CivicLens.Publication.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -14,6 +15,7 @@ internal sealed class PublishedBillHistoryRowConfiguration : IEntityTypeConfigur
             table.HasCheckConstraint("ck_published_bill_histories_bill_number", "bill_number >= 1");
             table.HasCheckConstraint("ck_published_bill_histories_action_count", "action_count >= 0");
             table.HasCheckConstraint("ck_published_bill_histories_projection_version", "projection_version >= 0");
+            table.HasCheckConstraint("ck_published_bill_histories_furthest_stage", EnumChecks.InList("furthest_stage", Enum.GetNames<BillFurthestStage>()));
         });
         builder.HasKey(row => new { row.DetailJobId, row.ProjectionVersion });
         builder.Property(row => row.DetailJobId).HasColumnName("detail_job_id").HasMaxLength(128);
@@ -25,6 +27,7 @@ internal sealed class PublishedBillHistoryRowConfiguration : IEntityTypeConfigur
         builder.Property(row => row.ObservedAtUtcTicks).HasColumnName("observed_at_utc_ticks");
         builder.Property(row => row.ActionCount).HasColumnName("action_count");
         builder.Property(row => row.PublicLaw).HasColumnName("public_law");
+        builder.Property(row => row.FurthestStage).HasColumnName("furthest_stage").HasConversion<string>().HasMaxLength(24);
         builder.HasOne<BillGateRow>().WithMany().HasForeignKey(row => row.DetailJobId).OnDelete(DeleteBehavior.Restrict);
     }
 }

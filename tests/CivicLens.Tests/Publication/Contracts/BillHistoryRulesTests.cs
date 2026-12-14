@@ -1,0 +1,69 @@
+using CivicLens.Publication.Contracts;
+
+namespace CivicLens.Tests.Publication.Contracts;
+
+public sealed class BillHistoryRulesTests
+{
+    private const string ResolvingDifferences = "ResolvingDifferences";
+    private const string HousePassed = "Passed/agreed to in House: On passage Passed by the Yeas and Nays: 262 - 159 (Roll no. 308).";
+    private const string SenatePassed = "Passed Senate with an amendment by Unanimous Consent.";
+    private const string Referral = "Referred to the Committee on Finance.";
+
+    private static BillHistoryAction Action(string text, string? type = null) => new(text, type);
+
+    [Fact]
+    public void ABillWithOnlyItsIntroductionAndAReferralStaysIntroduced()
+    {
+        Assert.Equal(BillFurthestStage.Introduced, BillHistoryRules.FurthestStage([]));
+        Assert.Equal(BillFurthestStage.Introduced, BillHistoryRules.FurthestStage([Action("Introduced in House"), Action(Referral)]));
+    }
+
+    [Theory]
+    [InlineData(HousePassed)]
+    [InlineData("Passed/agreed to in House: On motion to suspend the rules and pass Passed by voice vote.")]
+    [InlineData(SenatePassed)]
+    public void AKnownPassageInOneChamberGivesPassedOneChamber(string text) =>
+        Assert.Equal(BillFurthestStage.PassedOneChamber, BillHistoryRules.FurthestStage([Action(text)]));
+
+    [Fact]
+    public void AReferralAfterAPassageNeverLowersTheStageBecauseTheLatestActionHidesTheProgressOfMostBillsThatMoved()
+    {
+        Assert.Equal(BillFurthestStage.PassedOneChamber, BillHistoryRules.FurthestStage([Action(HousePassed), Action(Referral)]));
+        Assert.Equal(BillFurthestStage.PassedBothChambers, BillHistoryRules.FurthestStage([Action(HousePassed), Action(SenatePassed), Action(Referral)]));
+    }
+
+    [Fact]
+    public void APassageThatResolvesDifferencesDoesNotCountAsAPassage()
+    {
+        var resolving = Action("Passed/agreed to in House: On motion that the House agree to the Senate amendments", ResolvingDifferences);
+
+        Assert.Equal(BillFurthestStage.Introduced, BillHistoryRules.FurthestStage([resolving]));
+        Assert.Equal(BillFurthestStage.PassedOneChamber, BillHistoryRules.FurthestStage([Action(SenatePassed), resolving]));
+    }
+
+    [Fact]
+    public void TwoPassagesInTheSameChamberStayAtOneChamber() =>
+        Assert.Equal(BillFurthestStage.PassedOneChamber, BillHistoryRules.FurthestStage([Action(HousePassed), Action("Passed/agreed to in House: On motion to suspend the rules and pass Passed by voice vote.")]));
+
+    [Theory]
+    [InlineData("Resolving differences -- House actions: On motion that the House agree to the Senate amendments Agreed to by voice vote.")]
+    [InlineData("Presented to President.")]
+    public void AnAgreementToTheOtherChambersChangesOrAPresentationToThePresidentGivesPassedBothChambers(string text) =>
+        Assert.Equal(BillFurthestStage.PassedBothChambers, BillHistoryRules.FurthestStage([Action(text, ResolvingDifferences)]));
+
+    [Fact]
+    public void ADisagreementWithTheOtherChambersChangesNeverGivesPassedBothChambers() =>
+        Assert.Equal(BillFurthestStage.Introduced, BillHistoryRules.FurthestStage(
+            [Action("Resolving differences -- House actions: On motion that the House disagree to the Senate amendments Agreed to by voice vote.", ResolvingDifferences)]));
+
+    [Fact]
+    public void AVetoIsAStepAndNotAStage() =>
+        Assert.Equal(BillFurthestStage.PassedBothChambers, BillHistoryRules.FurthestStage([Action(HousePassed), Action(SenatePassed), Action("Presented to President."), Action("Vetoed by President.")]));
+
+    [Fact]
+    public void AnActionThatStatesAPublicLawNumberGivesBecameLawEvenWhenAReferralComesLater()
+    {
+        Assert.Equal(BillFurthestStage.BecameLaw, BillHistoryRules.FurthestStage([Action("Presented to President."), Action("Became Public Law No: 119-111."), Action(Referral)]));
+        Assert.Equal(BillFurthestStage.PassedBothChambers, BillHistoryRules.FurthestStage([Action("Presented to President."), Action("Became Public Law No: 119-111 after the veto.")]));
+    }
+}

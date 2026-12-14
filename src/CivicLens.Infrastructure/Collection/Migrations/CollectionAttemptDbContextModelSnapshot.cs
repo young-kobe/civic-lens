@@ -17,7 +17,7 @@ namespace CivicLens.Infrastructure.Collection.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -5535,6 +5535,11 @@ namespace CivicLens.Infrastructure.Collection.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("congress");
 
+                    b.Property<string>("FurthestStage")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("furthest_stage");
+
                     b.Property<long>("ObservedAtUtcTicks")
                         .HasColumnType("bigint")
                         .HasColumnName("observed_at_utc_ticks");
@@ -5558,6 +5563,8 @@ namespace CivicLens.Infrastructure.Collection.Migrations
                             t.HasCheckConstraint("ck_published_bill_histories_bill_number", "bill_number >= 1");
 
                             t.HasCheckConstraint("ck_published_bill_histories_congress", "congress >= 1");
+
+                            t.HasCheckConstraint("ck_published_bill_histories_furthest_stage", "furthest_stage IN ('Introduced', 'PassedOneChamber', 'PassedBothChambers', 'BecameLaw')");
 
                             t.HasCheckConstraint("ck_published_bill_histories_observed_at_utc_ticks", "observed_at_utc_ticks BETWEEN 0 AND 3155378975999999999");
 

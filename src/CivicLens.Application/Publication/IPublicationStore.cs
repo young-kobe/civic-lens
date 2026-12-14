@@ -66,6 +66,12 @@ public interface IPublicationStore
     /// <summary>Writes the stage of each row that holds none. It returns the number of rows that it wrote.</summary>
     Task<int> FillBillStatusStagesAsync(IReadOnlyCollection<BillStatusGap> gaps, CancellationToken cancellationToken);
 
+    /// <summary>Reads up to <paramref name="limit"/> published bill histories with no furthest stage that follow <paramref name="after"/> in key order, with their actions.</summary>
+    Task<IReadOnlyList<BillHistoryStageGap>> ReadBillHistoryStageGapsAsync(BillHistoryStageGap? after, int limit, CancellationToken cancellationToken);
+
+    /// <summary>Writes the furthest stage of each history that holds none. It returns the number of rows that it wrote.</summary>
+    Task<int> FillBillHistoryStagesAsync(IReadOnlyCollection<BillHistoryStageGap> gaps, CancellationToken cancellationToken);
+
     /// <summary>Adds the vote links of one release and returns the number of rows added.</summary>
     Task<int> AddVoteBillsAsync(int releaseNumber, IReadOnlyCollection<ReleaseVoteBill> voteBills, CancellationToken cancellationToken);
 

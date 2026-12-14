@@ -664,6 +664,11 @@ internal sealed class FakePublicationStore : IPublicationStore
     public Task<IReadOnlyList<BillStatusGap>> ReadBillStatusGapsAsync(BillStatusGap? after, int limit, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<BillStatusGap>>([]);
 
+    public Task<IReadOnlyList<BillHistoryStageGap>> ReadBillHistoryStageGapsAsync(BillHistoryStageGap? after, int limit, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<BillHistoryStageGap>>([]);
+
+    public Task<int> FillBillHistoryStagesAsync(IReadOnlyCollection<BillHistoryStageGap> gaps, CancellationToken cancellationToken) => throw new NotSupportedException();
+
     public Task<int> FillBillStatusStagesAsync(IReadOnlyCollection<BillStatusGap> gaps, CancellationToken cancellationToken) => throw new NotSupportedException();
 
     public Task<int> FillApproversAsync(IReadOnlyCollection<PublishedRecordEntry> entries, CancellationToken cancellationToken) =>
