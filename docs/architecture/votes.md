@@ -481,6 +481,7 @@ A reader asks `VoteRevisionRows` for the rows of a query with their facts, issue
 
 ## Limits and planned work
 
+- A stored kind changes only at the next draft of its roll call. Votes drafted before the kind table learned motions to table and discharge still store Other. So do Senate motions to recommit from that time. A reclassify command with no model call is planned with the first reader of the Yea effect ([D-28](../roadmap.md#pending-decisions)).
 - Published votes from before code text keep their model text and its AI label until `votes text backfill` moves them. No redraft runs by itself.
 - The House source holds no description of an amendment. The House Clerk XML has one, but the vote stream does not capture it.
 - A stored party of an old vote cannot change. A correction needs an explicit owner command. That command is not built.
