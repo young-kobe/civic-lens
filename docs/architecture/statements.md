@@ -613,7 +613,7 @@ The gate and drafting run on the shared owners in [analysis](analysis.md#code-ma
 - A short release has no date and no other speakers, because only the model reads them. Its page says "Date not stated".
 - The attribution rule of a short release is strict. A title with a period, such as "Sen. Warren", stops the clause, so a person approves that release. Another person with the same last name can pass the rule. That happens only when the clause names no other given name, such as "said Senator Scott".
 - Two parallel preparations of one source can deadlock when their feed items have an equal `pubDate` and swap order. Postgres aborts one transaction, the worker retries it, and no data is lost. The insert order stays as it is.
-- Planned: structured statement extraction and temporal identity resolution.
+- Planned in [Connected Records phase 1](../connected-records/claims.md#proposed-relational-design): structured claim extraction from statements.
 - A feed item source still admits page jobs for the same links. A page that returns 403 fails and adds nothing. A page that works adds nothing when the feed text came first.
 - The feed parser reads RSS 2.0 only. It uses the first `link` element of an item and ignores `xml:base` and the charset of the HTTP header. An Atom feed blocks the job with `feedStatementTextInvalid`.
 - `FeedStatementExtractions` converts the HTML of every item before the store skips links that already have a candidate. The application layer has no list of known links, and a new read for it would cost more than the conversion. The `maxCandidates` limit bounds the work.
@@ -633,7 +633,7 @@ The gate and drafting run on the shared owners in [analysis](analysis.md#code-ma
 - The R-63 pilot has four steps for relationship revisions too; see [roadmap](../roadmap.md). Steps 1 to 3 are done in code: both write paths write the columns and `revision_json`. The runbook is in [operations](../operations.md#relationship-revision-backfill). Step 3 stays open until production runs this code. Step 4 drops the JSON. It needs a migration and a change of `RelationshipDraftRows.NewRevision`. A skipped revision stays legacy, and every run examines it again. Fix the cause first.
 - A relationship revision has no foreign key from `target_fact_id` to a fact row of its target. The action and vote facts have no ID key yet.
 - A relationship that is flagged "no longer matches" can still publish. The flag shows in review.
-- Planned after a measurement of the releases that title matching leaves unmatched: code lists the bills and votes of the official in a date window. The model picks one or none. Code checks the quoted span, and a person approves the pair.
+- Planned in [Connected Records plane 2](../connected-records/pipeline.md#four-data-planes), after a measurement of the releases that title matching leaves unmatched: code lists the bills and votes of the official in a date window. The model picks one or none. Code checks the quoted span, and a person approves the pair.
 - `BillNumberFinder` finds a bare number only. A number that names its Congress, such as "H.R. 1234 of the 118th Congress", takes the Congress of the statement date.
 - A pair for an action needs a sponsorship by a speaker. A statement about a bill that the speaker did not sponsor pairs only with a vote that the speaker cast.
 - A vote pairs by bill number only. A title match never reaches a vote, because a vote has no saved title.
