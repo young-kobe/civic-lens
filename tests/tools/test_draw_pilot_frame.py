@@ -126,6 +126,20 @@ class DrawPilotFrameTests(unittest.TestCase):
         printed = self.run_tool([row('secret-id', url='https://example.test/secret-page')])[2]
         self.assertNotIn('secret', printed)
 
+    def test_a_party_outside_the_two_strata_refuses_so_no_row_is_dropped_silently(self):
+        code, _, _, errors = self.run_tool([row('a', 'sen-l')], OFFICIALS + ['sen-l|Libertarian|sen|Libertarian'])
+        self.assertEqual(1, code)
+        self.assertIn('sen-l', errors)
+
+    def test_an_independent_with_no_caucus_refuses_so_no_row_is_dropped_silently(self):
+        code, _, _, errors = self.run_tool([row('a', 'sen-x')], OFFICIALS + ['sen-x|Independent|sen|'])
+        self.assertEqual(1, code)
+        self.assertIn('sen-x', errors)
+
+    def test_an_excluded_row_with_two_reasons_reads_the_first_check_so_the_order_is_fixed(self):
+        text = self.run_tool([row('both', official='prez', statement_date='2027-01-01')])[1]
+        self.assertIn('excluded: outside window or no date\t\tboth', text)
+
     def test_a_malformed_row_refuses_with_a_clear_error(self):
         code, _, _, errors = self.run_tool(['only|three|fields'])
         self.assertEqual(1, code)

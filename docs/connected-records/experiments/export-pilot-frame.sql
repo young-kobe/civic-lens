@@ -2,7 +2,8 @@
 -- Run with the read-only operator role (civic_lens_readonly). It reads no statement text.
 -- Each row is candidate id, official id, statement date, creation ticks, and source URL, joined by '|'.
 -- Save the rows outside Git as release-1533-pilot-frame.tsv, without the header and the row count, and pin the file in
--- evidence-trials/sources.json. tools/draw-pilot-frame.py applies the frame rules; this export applies none of them.
+-- tools/draw-pilot-frame.py. That tool applies the frame rules; this export applies none of them.
+-- The frame takes the first official of a draft. In production no draft has more than one official (0 of 2434 on 2026-12-14).
 select d.candidate_id || '|' || coalesce(d.official_ids[1], '') || '|' || coalesce(to_char(d.event_on, 'YYYY-MM-DD'), '')
        || '|' || d.created_at_utc_ticks || '|' || c.url as frame_row
 from statement_drafts d

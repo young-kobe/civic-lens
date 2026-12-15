@@ -56,7 +56,7 @@ def read_pinned(directory, name):
         raise FrameError(f'{name} is missing in {directory}.')
     data = path.read_bytes()
     if sha256_hex(data) != PINS[name]:
-        raise FrameError(f'{name} does not match its pin in sources.json.')
+        raise FrameError(f'{name} does not match its pin in this tool.')
     return data.decode('utf-8').splitlines()
 
 
@@ -92,7 +92,7 @@ def parse_date(text):
 
 
 def exclusion_reason(official_id, statement_date, url, officials, development):
-    """Return the reason for an exclusion, or None. The checks run in the order of the owner decision."""
+    """Return the reason for an exclusion, or None. The checks run in a fixed order. The first reason that applies wins."""
     parsed = parse_date(statement_date)
     if parsed is None or not WINDOW_START <= parsed <= WINDOW_END:
         return REASON_OUTSIDE_WINDOW
