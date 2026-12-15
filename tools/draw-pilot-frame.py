@@ -22,7 +22,7 @@ SOURCES_FILE = ROOT / 'docs/connected-records/experiments/evidence-trials/source
 FRAME_FILE = 'release-1533-pilot-frame.tsv'
 OFFICIALS_FILE = 'release-1533-officials.tsv'
 PINS = {
-    FRAME_FILE: '323be163c9ae44ff7ff6d192669eb7c968efac8f8643158d874c3f27d84cba71',
+    FRAME_FILE: '00af6e273c1824abcb69899bf6c320946b8fcbe0c23c9f19acc61e478328c49c',
     OFFICIALS_FILE: 'c90cce888789c43d3efac7831babf2562c4b12a4ff0370cc967a609ec70c816e',
 }
 
