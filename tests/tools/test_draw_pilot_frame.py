@@ -30,8 +30,8 @@ def row(candidate_id, official='rep-d', statement_date=IN_WINDOW, url=None):
     return f'{candidate_id}|{official}|{statement_date}|1|{url or "https://example.test/" + candidate_id}'
 
 
-def pin(lines):
-    return {'sha256': hashlib.sha256(('\n'.join(lines) + '\n').encode()).hexdigest()}
+def digest(lines):
+    return hashlib.sha256(('\n'.join(lines) + '\n').encode()).hexdigest()
 
 
 class DrawPilotFrameTests(unittest.TestCase):
@@ -43,11 +43,12 @@ class DrawPilotFrameTests(unittest.TestCase):
         directory = Path(self.folder.name)
         (directory / tool.FRAME_FILE).write_text('\n'.join(frame) + '\n')
         (directory / tool.OFFICIALS_FILE).write_text('\n'.join(officials) + '\n')
-        manifest = {tool.FRAME_FILE: pin(frame), tool.OFFICIALS_FILE: pin(officials), 'dev.html': {'url': DEV_URL, 'sha256': 'x'}}
+        manifest = {'dev.html': {'url': DEV_URL, 'sha256': 'x'}}
+        pins = {tool.FRAME_FILE: digest(frame), tool.OFFICIALS_FILE: digest(officials)}
         if tamper:
-            manifest[tool.FRAME_FILE] = {'sha256': '0' * 64}
+            pins[tool.FRAME_FILE] = '0' * 64
         output = directory / 'draw.tsv'
-        with mock.patch.object(tool, 'read_manifest', return_value=manifest), \
+        with mock.patch.object(tool, 'read_manifest', return_value=manifest), mock.patch.object(tool, 'PINS', pins), \
                 contextlib.redirect_stdout(io.StringIO()) as printed, contextlib.redirect_stderr(io.StringIO()) as errors:
             code = tool.main([str(directory), str(output)])
         text = output.read_text() if output.exists() else ''

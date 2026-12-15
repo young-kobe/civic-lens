@@ -5,7 +5,7 @@ Run it with the private Release 1533 export folder and an output path:
     python3 tools/draw-pilot-frame.py EXPORT_DIR OUTPUT_TSV
 
 The folder holds release-1533-pilot-frame.tsv and release-1533-officials.tsv. The tool verifies the SHA-256 of both
-files against evidence-trials/sources.json and refuses a mismatch. It writes a private TSV and prints only counts.
+files against the pins in this script and refuses a mismatch. It writes a private TSV and prints only counts.
 The order inside a stratum is the ascending SHA-256 hex of "<seed>|<candidate_id>". Nothing else affects it.
 The script needs only the Python standard library.
 """
@@ -21,6 +21,10 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCES_FILE = ROOT / 'docs/connected-records/experiments/evidence-trials/sources.json'
 FRAME_FILE = 'release-1533-pilot-frame.tsv'
 OFFICIALS_FILE = 'release-1533-officials.tsv'
+PINS = {
+    FRAME_FILE: '323be163c9ae44ff7ff6d192669eb7c968efac8f8643158d874c3f27d84cba71',
+    OFFICIALS_FILE: 'c90cce888789c43d3efac7831babf2562c4b12a4ff0370cc967a609ec70c816e',
+}
 
 SEED = 20261214
 WINDOW_START = date(2025, 1, 3)
@@ -45,13 +49,13 @@ def sha256_hex(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def read_pinned(directory, name, manifest):
+def read_pinned(directory, name):
     """Return the lines of a private file after its SHA-256 matches the pin."""
     path = Path(directory) / name
     if not path.is_file():
         raise FrameError(f'{name} is missing in {directory}.')
     data = path.read_bytes()
-    if sha256_hex(data) != manifest.get(name, {}).get('sha256'):
+    if sha256_hex(data) != PINS[name]:
         raise FrameError(f'{name} does not match its pin in sources.json.')
     return data.decode('utf-8').splitlines()
 
@@ -156,8 +160,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         manifest = read_manifest()
-        officials = read_officials(read_pinned(args.export_dir, OFFICIALS_FILE, manifest))
-        frame_lines = read_pinned(args.export_dir, FRAME_FILE, manifest)
+        officials = read_officials(read_pinned(args.export_dir, OFFICIALS_FILE))
+        frame_lines = read_pinned(args.export_dir, FRAME_FILE)
         ranked, excluded = draw(frame_lines, officials, development_urls(manifest))
     except FrameError as error:
         print(error, file=sys.stderr)
