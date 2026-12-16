@@ -16,6 +16,9 @@ public static class OfficialPageText
 
     public const string NothingToShow = "This page has no votes, bills or linked statements to show yet.";
 
+    /// <summary>The id of the method note that explains the stage counts and the fate rows.</summary>
+    public const string BillFateAnchor = "bill-fate";
+
     public const string ExecutiveBoxTitle = "What these documents are";
 
     public const string ExecutiveBox = "The President signs these documents. The Federal Register prints them, and Civic Lens copies each title and date from there. A title alone does not show what a document does, so each page links to the full text.";
@@ -54,6 +57,30 @@ public static class OfficialPageText
 
     public static string BillsSponsored(OfficialPageData data) =>
         $"bills and resolutions sponsored in the {CongressCalendar.Ordinal(data.BillsCongress!.Value)} Congress, counted in this release";
+
+    /// <summary>The count of sponsored bills at each furthest stage, in stage order, for the bill figure. It covers exactly the bills of <see cref="BillsSponsored"/>.
+    /// It is empty when the page has no bill figure or no sponsored bill, when the stage of any counted bill is not known, or when the counts do not add up to the
+    /// sponsored count. The page then shows no stage count at all, never a partial count and never a zero in place of an unknown stage. It never shows a rate.</summary>
+    public static (BillFurthestStage Stage, int Bills)[] BillStages(OfficialPageData data)
+    {
+        if (data.BillsCongress is null || data.SponsoredBills == 0) return [];
+        if (data.BillStages.Any(count => count.Stage is null)) return [];
+        if (data.BillStages.Sum(count => count.Bills) != data.SponsoredBills) return [];
+        return [.. Enum.GetValues<BillFurthestStage>().Select(stage => (stage, data.BillStages.Where(count => count.Stage == stage).Sum(count => count.Bills)))];
+    }
+
+    /// <summary>True when the bills of the page belong to the Congress of the release day or a later one, so their stage can still change.
+    /// A page with no release day counts as open, so it never implies that a stage is final.</summary>
+    public static bool BillsCongressOpen(OfficialPageData data) =>
+        data.BillsCongress is { } congress && (data.PublishedOn is not { } day || congress >= CongressCalendar.CongressOn(day));
+
+    /// <summary>The fate line of a bill row on the official page, from <see cref="BillFateWords.Row"/>, with the open Congress qualifier when <paramref name="congressOpen"/> is true. Null when the row shows no fate.</summary>
+    public static string? BillFate(OfficialBillData bill, bool congressOpen)
+    {
+        var latest = bill.LatestAction is { } action ? BillStatusMeaning.StageOf(action, bill.BillType) : BillStatusStage.Other;
+        if (BillFateWords.Row(bill.FurthestStage, latest) is not { } fate) return null;
+        return congressOpen ? $"{fate} {BillFateWords.OpenCongress}" : fate;
+    }
 
     /// <summary>The lede of the vote strip. It names whose roll calls the squares are, how many, the Congress, and their order.</summary>
     public static string StripLede(string name, int count, int congress) =>

@@ -23,7 +23,8 @@ public sealed class MigrationHistorySquashTests(PostgresCollection postgres) : I
         "20261203020044_RelationshipPilotBindings",
         "20261203022049_WithdrawalTombstones",
         "20261203025325_ReleaseOfficialCoverage",
-        "20261214221650_BillHistoryFurthestStage"
+        "20261214221650_BillHistoryFurthestStage",
+        "20261216170000_BillFurthestStageView"
     ];
     private string? connectionString;
 

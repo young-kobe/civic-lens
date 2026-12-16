@@ -24,6 +24,8 @@ public sealed record OfficialPageData(
     public int SponsoredBills { get; init; }
     /// <summary>True when the release has no stored bill count for the Congress of the page, so the bill figure is absent and never zero.</summary>
     public bool BillCountsAbsent { get; init; }
+    /// <summary>The sponsored bills of <c>BillsCongress</c> grouped by furthest stage, read from the same snapshot as the bill rows. <see cref="OfficialPageText.BillStages"/> decides whether the page shows them.</summary>
+    public OfficialBillStageData[] BillStages { get; init; } = [];
     public int? IssuesCongress { get; init; }
     public OfficialIssueData[] Issues { get; init; } = [];
     /// <summary>The latest roll calls of the official in the Congress of the figures, oldest first, for the vote strip.</summary>

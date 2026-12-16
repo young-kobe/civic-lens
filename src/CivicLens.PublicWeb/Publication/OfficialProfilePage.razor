@@ -5,6 +5,8 @@
     var showVotes = Data.Votes.Length > 0 || Data.Marks.Length > 0;
     var showStatements = Data.Statements.Length > 0;
     var showBills = Data.Bills.Length > 0;
+    var billStages = OfficialPageText.BillStages(Data);
+    var billsOpen = OfficialPageText.BillsCongressOpen(Data);
     var showIssues = Data.Issues.Length > 0 && Data.IssuesCongress is not null;
     var showJump = showVotes || showStatements || showBills || showIssues;
     var showNoLinks = showJump && !Data.HasLinkedStatements;
@@ -46,7 +48,23 @@
                         }
                         @if (Data.BillsCongress is not null)
                         {
-                            <li><b>@Data.SponsoredBills</b><span>@OfficialPageText.BillsSponsored(Data)</span></li>
+                            <li>
+                                <b>@Data.SponsoredBills</b><span>@OfficialPageText.BillsSponsored(Data)</span>
+                                @if (billStages.Length > 0)
+                                {
+                                    <dl class="official-stages">
+                                        @foreach (var (stage, bills) in billStages)
+                                        {
+                                            <div><dt>@PublishedWording.Count(bills)</dt><dd>@BillFateWords.Of(stage)</dd></div>
+                                        }
+                                    </dl>
+                                    @if (billsOpen)
+                                    {
+                                        <p class="official-stage-note">@BillFateWords.OpenCongress</p>
+                                    }
+                                    <a class="official-stage-note" href="@(RootPath + PublicationProtocol.MethodPagePath)#@OfficialPageText.BillFateAnchor">How far each bill got</a>
+                                }
+                            </li>
                         }
                         else if (Data.BillCountsAbsent)
                         {
@@ -179,6 +197,10 @@
                                                     <span>@part</span>
                                                 }
                                             </p>
+                                        }
+                                        @if (OfficialPageText.BillFate(bill, billsOpen) is { } fate)
+                                        {
+                                            <p class="official-meta official-fate"><span>@fate</span></p>
                                         }
                                     </div>
                                     @if (status is not null)

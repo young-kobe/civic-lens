@@ -636,6 +636,82 @@ public sealed class OfficialProfilePageTests
         return pattern.Contains("--s", StringComparison.Ordinal) ? new[] { 0, 4, 8, 12, 16, 24, 32, 48 }[value] : value;
     }
 
+    private static OfficialBillStageData[] Stages(int introduced, int oneChamber, int bothChambers, int law) =>
+    [
+        new(BillFurthestStage.Introduced, introduced), new(BillFurthestStage.PassedOneChamber, oneChamber),
+        new(BillFurthestStage.PassedBothChambers, bothChambers), new(BillFurthestStage.BecameLaw, law)
+    ];
+
+    [Fact]
+    public async Task TheStageCountsSitInTheSponsoredFigureInStageOrderAndAddUpToTheSponsoredCount()
+    {
+        var page = await RenderAsync<OfficialProfilePage>(Member() with { BillStages = Stages(30, 9, 3, 1) });
+
+        var figure = page.QuerySelectorAll(".official-figs > li")[2];
+        var counts = figure.QuerySelectorAll(".official-stages div").Select(item => item.TextContent).ToArray();
+        Assert.Equal(["30Introduced. No chamber has passed it.", "9Passed one chamber.", "3Passed both chambers.", "1Became law."], counts);
+        Assert.Equal(43, figure.QuerySelectorAll(".official-stages dt").Sum(count => int.Parse(count.TextContent)));
+        Assert.Equal(3, page.QuerySelectorAll(".official-figs > li").Length);
+        Assert.DoesNotContain("%", figure.TextContent);
+        Assert.Equal(Root + PublicationProtocol.MethodPagePath + "#" + OfficialPageText.BillFateAnchor, figure.QuerySelector("a")!.GetAttribute("href"));
+    }
+
+    [Fact]
+    public async Task OneBillWithAnUnknownStageHidesEveryStageCountAndNeverShowsAPartialCountOrAZero()
+    {
+        var page = await RenderAsync<OfficialProfilePage>(Member() with { BillStages = [.. Stages(30, 9, 3, 0), new(null, 1)] });
+
+        Assert.Null(page.QuerySelector(".official-stages"));
+        Assert.DoesNotContain(BillFateWords.OpenCongress, page.QuerySelector(".official-figs")!.TextContent);
+        Assert.Contains("43bills and resolutions sponsored", page.QuerySelector(".official-figs")!.TextContent);
+    }
+
+    [Fact]
+    public async Task StageCountsThatDoNotAddUpToTheSponsoredCountAreHiddenBecauseTheyMustCoverTheSameBills()
+    {
+        var page = await RenderAsync<OfficialProfilePage>(Member() with { BillStages = Stages(30, 9, 3, 0) });
+
+        Assert.Null(page.QuerySelector(".official-stages"));
+    }
+
+    [Fact]
+    public async Task TheCurrentCongressAddsTheQualifierOnceBesideTheStageCountsAndAPriorCongressDoesNot()
+    {
+        var current = await RenderAsync<OfficialProfilePage>(Member() with { BillStages = Stages(30, 9, 3, 1) });
+        var prior = await RenderAsync<OfficialProfilePage>(Member() with { BillsCongress = 118, BillStages = Stages(30, 9, 3, 1) });
+
+        Assert.Single(current.QuerySelectorAll(".official-figs .official-stage-note"), note => note.TextContent == BillFateWords.OpenCongress);
+        Assert.DoesNotContain(BillFateWords.OpenCongress, prior.DocumentElement.TextContent);
+        Assert.NotNull(prior.QuerySelector(".official-stages"));
+    }
+
+    [Fact]
+    public async Task AReReferredBillThatPassedTheHouseShowsPassedOneChamberWithTheQualifierOfTheCurrentCongress()
+    {
+        var bill = Member().Bills[0] with { FurthestStage = BillFurthestStage.PassedOneChamber };
+
+        var current = await RenderAsync<OfficialProfilePage>(Member() with { Bills = [bill] });
+        var prior = await RenderAsync<OfficialProfilePage>(Member() with { BillsCongress = 118, Bills = [bill] });
+
+        Assert.Equal("Passed one chamber. Congress still in session; this can change.", current.QuerySelector("#bills .official-fate")!.TextContent);
+        Assert.Equal("Passed one chamber.", prior.QuerySelector("#bills .official-fate")!.TextContent);
+        Assert.Equal("In committee", current.QuerySelector("#bills .official-rows li .badge")!.TextContent);
+    }
+
+    [Theory]
+    [InlineData(BillFurthestStage.Introduced)]
+    [InlineData(null)]
+    public async Task ARowWhoseFurthestStageEqualsItsStatusOrIsUnknownIsUnchanged(BillFurthestStage? stage)
+    {
+        var bill = Member().Bills[0] with { FurthestStage = stage };
+
+        var page = await RenderAsync<OfficialProfilePage>(Member() with { Bills = [bill] });
+        var unchanged = await RenderAsync<OfficialProfilePage>(Member());
+
+        Assert.Null(page.QuerySelector("#bills .official-fate"));
+        Assert.Equal(unchanged.QuerySelector("#bills .official-rows")!.OuterHtml, page.QuerySelector("#bills .official-rows")!.OuterHtml);
+    }
+
     private static Task<IDocument> RenderAsync<TComponent>(object data) where TComponent : IComponent =>
         ListPageRender.RenderAsync<TComponent>(data, "Data");
 

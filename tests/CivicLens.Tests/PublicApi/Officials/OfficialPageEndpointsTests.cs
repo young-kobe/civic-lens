@@ -290,6 +290,46 @@ public sealed class OfficialPageEndpointsTests(PostgresCollection postgres)
         Assert.Null(page.QuerySelector("#bills .official-more"));
     }
 
+    private static Task SeedStageAsync(ApiHost host, char bill, string stage) => ViewsSeed.ExecuteAsync(host.OperationalDatabase, $"""
+        SET session_replication_role = replica;
+        INSERT INTO published_bill_histories (detail_job_id, source_id, congress, bill_type, bill_number, observed_at_utc_ticks, action_count, furthest_stage)
+        VALUES ('history-{bill}', 'congress', 119, 'hr', {bill}, 1, 0, '{stage}');
+        INSERT INTO release_bill_histories (release_number, record_id, detail_job_id) VALUES (1, '{new string(bill, 64)}', 'history-{bill}');
+        RESET session_replication_role;
+        """);
+
+    [Fact]
+    public async Task TheStageCountsReadTheFurthestStageOfThePublicBillsViewAndCoverExactlyTheSponsoredBills()
+    {
+        await using var host = await StartAsync();
+        await SeedStageAsync(host, '1', "PassedOneChamber");
+        await SeedStageAsync(host, '2', "Introduced");
+        await SeedStageAsync(host, '3', "BecameLaw");
+
+        var page = await GetPageAsync(host, "/officials/p0.html");
+
+        var figure = page.QuerySelectorAll(".official-figs > li").Single(item => item.TextContent.Contains("bills and resolutions sponsored"));
+        Assert.Equal(["1Introduced. No chamber has passed it.", "1Passed one chamber.", "0Passed both chambers.", "0Became law."],
+            figure.QuerySelectorAll(".official-stages div").Select(item => item.TextContent));
+        Assert.Equal("2", figure.QuerySelector("b")!.TextContent);
+        Assert.Single(figure.QuerySelectorAll(".official-stage-note"), note => note.TextContent == BillFateWords.OpenCongress);
+        var rows = page.QuerySelectorAll("#bills .official-rows li").ToArray();
+        Assert.Null(rows[0].QuerySelector(".official-fate"));
+        Assert.Equal("Passed one chamber. Congress still in session; this can change.", rows[1].QuerySelector(".official-fate")!.TextContent);
+    }
+
+    [Fact]
+    public async Task OneSponsoredBillWithNoStoredStageHidesEveryStageCount()
+    {
+        await using var host = await StartAsync();
+        await SeedStageAsync(host, '1', "PassedOneChamber");
+
+        var page = await GetPageAsync(host, "/officials/p0.html");
+
+        Assert.Null(page.QuerySelector(".official-stages"));
+        Assert.Contains("bills and resolutions sponsored", page.QuerySelector(".official-figs")!.TextContent);
+    }
+
     /// <summary>The row date and its order come from the introduced date of the bill record, never from the sponsorship row, even when the two differ.</summary>
     [Fact]
     public async Task BillRowsPrintAndOrderByTheIntroducedDateOfTheBillRecordAndNotTheSponsorshipRow()

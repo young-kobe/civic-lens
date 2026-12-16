@@ -8,7 +8,7 @@ namespace CivicLens.PublicApi.Officials;
 
 /// <summary>
 /// The reads that only the official page needs, each inside the caller's snapshot: the vote strip, the statements that a reviewer linked to a vote,
-/// the sponsored bills with their introduced dates, and the newest executive actions of each document type.
+/// the sponsored bills with their introduced dates and furthest stages, the stage counts of those bills, and the newest executive actions of each document type.
 /// The strip reads <c>member_votes.breaks_party</c>, the one owner of the party-break rule that <c>official_vote_parties</c> counts for <c>official_party_lines</c>, so the strip and the figures count the same votes.
 /// </summary>
 internal static class OfficialPageQueries
@@ -60,22 +60,37 @@ internal static class OfficialPageQueries
     /// The precedent is the statement day of <see cref="OfficialRecordQueries"/>.</summary>
     internal const string BillDay = "COALESCE(b.introduced_on, DATE '0001-01-02')";
 
-    /// <summary>The bills that the official <c>@id</c> sponsored, with their status, for the bills of the official page and the record page. The one owner of that join.
+    /// <summary>The bills <c>b</c> of each sponsorship <c>p</c>. The one owner of that join.
     /// OFFSET 0 keeps the bill lookup correlated, so Postgres reads one bill for each sponsorship and never rebuilds the view.</summary>
-    internal const string SponsoredBillsSql = $"""
+    private const string SponsorshipBillsSql = """
           FROM public_api.bill_sponsorships p
          CROSS JOIN LATERAL (
               SELECT b.* FROM public_api.bills b
                WHERE b.record_id = p.record_id AND b.revision_number = p.revision_number OFFSET 0) b
+        """;
+
+    private const string SponsorFilter = "WHERE p.official_id = @id AND p.role = 'Sponsor'";
+
+    /// <summary>The bills that the official <c>@id</c> sponsored, with their status, for the bills of the official page and the record page.</summary>
+    internal const string SponsoredBillsSql = $"""
+        {SponsorshipBillsSql}
           {BillStore.StatusSql}
-         WHERE p.official_id = @id AND p.role = 'Sponsor'
+         {SponsorFilter}
         """;
 
     private const string BillsSql = $"""
-        SELECT {BillColumns}
+        SELECT {BillColumns}, b.furthest_stage
         {SponsoredBillsSql} AND b.congress = @congress
          ORDER BY {BillDay} DESC, b.record_id
          LIMIT @take
+        """;
+
+    // The same bills as release_official_bill_counts.sponsored: each distinct bill of the Congress that names the official as sponsor.
+    private const string BillStagesSql = $"""
+        SELECT b.furthest_stage, count(DISTINCT b.record_id)::integer
+        {SponsorshipBillsSql}
+         {SponsorFilter} AND b.congress = @congress
+         GROUP BY b.furthest_stage
         """;
 
     private const string ExecutiveSql = """
@@ -153,8 +168,22 @@ internal static class OfficialPageQueries
         var bills = new List<OfficialBillData>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
-            bills.Add(ReadBill(reader));
+            bills.Add(ReadBill(reader) with { FurthestStage = ViewColumns.NullableEnum<BillFurthestStage>(reader, 7) });
         return [.. bills];
+    }
+
+    /// <summary>Reads how many bills the official sponsored in the Congress at each furthest stage. A null stage is a row of its own, so the page can refuse every count.</summary>
+    public static async Task<OfficialBillStageData[]> ReadBillStagesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string officialId, int congress,
+        CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(BillStagesSql, connection, transaction);
+        command.Parameters.AddWithValue("id", officialId);
+        command.Parameters.AddWithValue("congress", congress);
+        var stages = new List<OfficialBillStageData>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+            stages.Add(new(ViewColumns.NullableEnum<BillFurthestStage>(reader, 0), reader.GetInt32(1)));
+        return [.. stages];
     }
 
     internal static OfficialBillData ReadBill(NpgsqlDataReader reader) => new(reader.GetString(0), reader.GetString(1), ViewColumns.Text(reader, 2), reader.GetString(3),
