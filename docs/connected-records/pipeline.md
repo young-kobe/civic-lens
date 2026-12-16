@@ -31,7 +31,7 @@ All four planes share one **Evidence Reference** contract: `(RecordKind, RecordI
 
 ## Connection model
 
-Each Plane 2 judged connection is a directed, typed relation between two exact record revisions. Under accepted decisions [D-19 and D-20](../roadmap.md#pending-decisions), the private pilot extends `RelationshipRevision` without changing `Publication.Contracts` until the pilot passes:
+Each Plane 2 judged connection is a directed, typed relation between two exact record revisions. Under accepted decisions [D-19 and D-20](../roadmap.md#pending-decisions), the review flow extends `RelationshipRevision` without changing `Publication.Contracts` until the pilot passes. The private pilot itself stays in files (D-33):
 
 - **Type and direction.** For example `StatementAboutVote`, `DescribesOwnBill`, `StatesPositionOn`, `ClaimsCreditFor`, `ProvisionContinues`, or `AwardFundsProject`. A statement that touches both a bill passage and a roll-call vote is stored as two typed edges sharing one `StatementQuote` span (`Statement -> Action` with passage span, and `Statement -> Vote` with role).
 - **Target role and motion polarity.** For a vote: `SpecificMotion`, `WholeBillPackage`, `Procedural`, or `NoIndividualCast`, paired with a deterministic `ProceduralEffect` / `MotionPolarity` (for example pass measure, adopt amendment, table or kill amendment, recommit, invoke cloture, or waive budget rule). For a quotation: `MemberOwnWords`, `OfficeNarrative`, or `QuotedThirdParty`. For a sponsorship: `SponsoredOn` bound to the bill edition current on that date, flagging full substitute replacement ("shell bills").

@@ -50,6 +50,8 @@ public sealed class RelationshipRetrieveCommandTests : IDisposable
         Assert.Equal(0, exit.Code);
         var file = Assert.Single(Directory.GetFiles(Path.Combine(directory, RelationshipRetrieveCommand.ReportDirectory)));
         using var report = JsonDocument.Parse(File.ReadAllText(file));
+        var noAnchor = report.RootElement.GetProperty("cases").EnumerateArray().Single(retrieved => retrieved.GetProperty("name").GetString() == "no anchor");
+        Assert.Empty(noAnchor.GetProperty("anchors").EnumerateArray());
         var coverage = report.RootElement.GetProperty("coverage");
         Assert.Equal(2, coverage.GetProperty("answerable").GetInt32());
         Assert.Equal(1, coverage.GetProperty("covered").GetInt32());
