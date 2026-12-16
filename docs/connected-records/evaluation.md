@@ -64,7 +64,7 @@ These limits come from D-35:
 - An office narrative supports a claim about an action. It never supports a position.
 - A whole-bill vote never supports a quote about one provision.
 - A procedural vote supports only a claim about that step. Name its polarity.
-- When a specific motion and a package vote both exist, gold holds only the specific motion. Example: `SNAP transfer, sunset` has gold `roll141` and not `roll146`.
+- When a specific motion and a package vote both exist, gold holds only the specific motion. Example: under v1, `SNAP transfer, sunset` takes gold `roll141` and not `roll146`.
 
 **D. Polarity (key `pol`)**
 
@@ -88,10 +88,12 @@ Test the triggers in this order. The first yes wins.
 
 - `I1`: the speaker is unclear, or the origin is `QuotedThirdParty`. Example: `projected safety`.
 - `I2`: no `SpecificMotion` exists, and no role-valid whole-bill vote with an individual cast exists. No existing trial case holds this.
-- `I3`: only `NoIndividualCast` exists, or only a package or procedural vote exists for a provision quote. Examples: `victim experience`, and `SNAP transfer, exempt groups`, which has only `roll146`.
+- `I3`: only `NoIndividualCast` exists, or only a package or procedural vote exists for a provision quote. Examples: `victim experience`, and, under v1, `SNAP transfer, exempt groups`, whose only vote is the package vote `roll146`.
 - `I4`: the record is after the cutoff, or it has no body or no XML. No existing trial case holds this.
 - `I5`: the records cannot answer the quote. Example: `SNAP transfer, enrollment`, which asks for a net change in enrollment.
 - `I6`: the evidence exists only in the host release. No existing trial case holds this.
+
+The development cases in `cases.json` were labeled before v1. The SNAP cases still list `roll146` as gold, and `platform deadline` lists the package vote `roll104` for a provision quote. They stay as they are, because they are development data and the SNAP cases are outside the 119th Congress scope of the pilot. Only holdout cases use v1.
 
 **G. Claim type (key `claim`)**
 
