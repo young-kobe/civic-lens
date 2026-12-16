@@ -11,7 +11,8 @@ public sealed class RetrieveRelationshipCandidates(IRetrievalBundleReader reader
     {
         var bundle = await reader.ReadAsync(bundleDirectory, cancellationToken);
         var results = new LexicalRetrieval(RetrievalCorpus.Build(bundle), bundle.Cases).RetrieveAll();
-        return new RetrievalReport(LexicalRetrieval.RetrievalMethodVersion, bundle.ManifestSha256, bundle.CasesSha256, [.. results.Select(result => Describe(result, bundle.ManifestSha256))]);
+        ImmutableArray<RetrievalCaseReport> cases = [.. results.Select(result => Describe(result, bundle.ManifestSha256))];
+        return new RetrievalReport(LexicalRetrieval.RetrievalMethodVersion, bundle.ManifestSha256, bundle.CasesSha256, RetrievalCoverage.Of(cases), cases);
     }
 
     private static RetrievalCaseReport Describe(RetrievalResult result, string corpusIdentity)
