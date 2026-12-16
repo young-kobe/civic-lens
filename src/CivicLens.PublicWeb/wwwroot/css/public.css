@@ -597,6 +597,11 @@ body.public > main { flex: 1 0 auto; }
 .official-figs li { display: grid; align-content: start; gap: var(--s2); padding: 18px 20px; border-radius: 20px; background: var(--surface); box-shadow: inset 0 4px 0 var(--marigold), var(--e1); }
 .official-figs b, .official-counts b { font-family: var(--display); font-size: 3.5rem; font-weight: 900; font-stretch: 62%; letter-spacing: -.01em; line-height: 1; font-variant-numeric: tabular-nums; }
 .official-figs span, .official-counts span { color: var(--ink); font-size: var(--t-base); line-height: 1.45; }
+.official-stages { display: grid; gap: var(--s1); margin: 0; }
+.official-stages div { display: flex; gap: var(--s2); align-items: baseline; }
+.official-stages dt { min-width: 2ch; font-weight: 700; font-variant-numeric: tabular-nums; }
+.official-stages dd { margin: 0; }
+.official-stage-note { margin: 0; color: var(--muted); font-size: var(--t-sm); }
 .official-jump { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); }
 .official-jump ul { gap: var(--s2) var(--s5); }
 .official-jump a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 2px; border-bottom: 2px solid transparent; color: var(--ink); font-weight: 700; text-decoration: underline; text-underline-offset: .35em; }

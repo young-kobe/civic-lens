@@ -72,6 +72,7 @@ bills crs_summary_text
 bills crs_summary_version
 bills summary_from_crs
 bills introduced_on
+bills furthest_stage
 brief_paragraphs record_id
 brief_paragraphs revision_number
 brief_paragraphs release_number

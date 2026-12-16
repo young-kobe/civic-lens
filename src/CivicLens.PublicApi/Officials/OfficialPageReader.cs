@@ -35,6 +35,9 @@ public sealed class OfficialPageReader(NpgsqlDataSource views)
         var bills = detail.Bills is { } figure
             ? await OfficialPageQueries.ReadBillsAsync(connection, transaction, id, figure.Congress, cancellationToken)
             : [];
+        var stages = detail.Bills is { Sponsored: > 0 } sponsored
+            ? await OfficialPageQueries.ReadBillStagesAsync(connection, transaction, id, sponsored.Congress, cancellationToken)
+            : [];
         var statements = await OfficialPageQueries.ReadStatementsAsync(connection, transaction, id, cancellationToken);
         return page with
         {
@@ -44,6 +47,7 @@ public sealed class OfficialPageReader(NpgsqlDataSource views)
             Statements = statements,
             HasLinkedStatements = statements.Length > 0 || await OfficialPageQueries.ReadHasBillLinkedStatementAsync(connection, transaction, id, cancellationToken),
             Bills = bills,
+            BillStages = stages,
             // Only a page that shows bills has a "See all" link that needs the count.
             RecordBills = bills.Length > 0 ? await OfficialRecordQueries.ReadBillCountAsync(connection, transaction, id, cancellationToken) : 0
         };
