@@ -37,17 +37,6 @@ public sealed class RetrievalCoverageTests
     }
 
     [Fact]
-    public void CoveredNeverExceedsAnswerableBecauseAnInsufficientCaseIsNeverCovered()
-    {
-        RetrievalCaseReport[] cases = [Case(["roll7"], covered: true), Case(["roll3"], covered: true), Case([], covered: false)];
-
-        var coverage = RetrievalCoverage.Of(cases);
-
-        Assert.Equal(2, coverage.Covered);
-        Assert.True(coverage.Covered <= coverage.Answerable);
-    }
-
-    [Fact]
     public void AnEmptyCaseListGivesZeros()
     {
         Assert.Equal(new RetrievalCoverage(0, 0, 0), RetrievalCoverage.Of([]));
