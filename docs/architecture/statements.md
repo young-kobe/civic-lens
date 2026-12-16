@@ -610,7 +610,7 @@ The gate and drafting run on the shared owners in [analysis](analysis.md#code-ma
 
 ## Limits and planned work
 
-- The retrieval baseline writes no run and no revision. Under D-33 the pilot stays in files. The report is the record of a run, and the gold ids of the case file are the labels. `RelationshipPilotRunContext` and the run columns `candidate_set_digest`, `retrieval_method_version`, and `as_of_utc_ticks` have no writer. They wait for the review flow after the pilot, which D-19 binds to them. Whether to keep them is an open owner decision.
+- The retrieval baseline writes no run and no revision. Under D-33 the pilot stays in files. The report is the record of a run, and the gold ids of the case file are the labels. `RelationshipPilotRunContext` and the run columns `candidate_set_digest`, `retrieval_method_version`, and `as_of_utc_ticks` have no writer. They wait for the review flow after the pilot, which D-19 binds to them (D-34).
 - Bill anchoring has no sponsor window, because a case has no speaker. Stage 1 reads titles only, not summaries. The K of 3 anchors is a constant, and a change needs a new method version. A gold bill that the metadata file does not list cannot be anchored. The file covers only the 119th Congress, so the three SNAP trial cases (cutoff in 2023, gold `118hr3746`) get no candidates.
 - The date in the metadata file is the introduced date, but the title is the title at export time. A title changed after the cutoff can still match.
 - The parity fixture has no case over title text. A title case needs a new generator run.
