@@ -305,7 +305,8 @@ public sealed class PostgresReleaseBillCountsTests(PostgresCollection postgres) 
         await AddActionRevisionAsync(Action('a', 119, [Sponsor("p1")]) with { BillType = "xyz" }, 1);
         await AddStageAsync(1, 'a', "Introduced");
 
-        await Assert.ThrowsAnyAsync<Exception>(() => FillAsync(1, 119));
+        var failure = await Assert.ThrowsAsync<PostgresException>(() => FillAsync(1, 119));
+        Assert.Equal(PostgresErrorCodes.NotNullViolation, failure.SqlState);
     }
 
     [Fact]

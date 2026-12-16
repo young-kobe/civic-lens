@@ -355,9 +355,10 @@ public sealed class OfficialPageEndpointsTests(PostgresCollection postgres)
         await using var host = await StartAsync();
         await SeedStageAsync(host, '1', "PassedOneChamber");
         await SeedStageAsync(host, '2', "Introduced");
+        await SeedStageAsync(host, '3', "Introduced");
         await ViewsSeed.ExecuteAsync(host.OperationalDatabase, $"""
             SET session_replication_role = replica;
-            {PublicRecordPageRows.PinnedStatus(1, new string('2', 64), "Received in the Senate.", "2026-03-05", 1)}
+            {PublicRecordPageRows.PinnedStatus(1, new string('2', 64), "Received in the Senate.", "2026-03-05", 1, "PassedSenate")}
             """);
         await StoredBillCounts.RefreshFateCountsAsync(host.OperationalDatabase, 1);
 
