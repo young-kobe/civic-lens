@@ -25,6 +25,82 @@ Civic Lens has a single maintainer and no second human annotator. Build the stud
 1. **Freeze the development registry.** The nine prior trial bill families (H.R. 5376, S. 5, S. 146, H.R. 3746, H.R. 6833, S. 3696, H.R. 2, H.R. 3684, H.R. 9600) plus all bills linked to them by official related-bill keys are development data. Every holdout excludes them.
 2. **Pre-register the sampling frame and draw seed (D-23).** Commit a deterministic seeded sampling script in the pilot PR *before* running retrieval or viewing drawn rows. The frame is every statement draft that existed when Release 1533 was published, one draft per unit. `docs/connected-records/experiments/export-pilot-frame.sql` exports it as `release-1533-pilot-frame.tsv`. The frame takes the first official and the statement date of the latest revision at or before the release, because a later revision overwrites the listing of a draft. A draft with no revision at the release is exported with no official and no date. In production no draft has more than one official (0 of 2434 on 2026-12-14). The roster `release-1533-officials.tsv` comes from the D-22 export folder of 2026-12-02, and no committed query produced it. Each official has one roster row, so the chamber, party, and caucus of that row (the role at Release 1533) apply for the whole window. Both files stay outside Git and are pinned by SHA-256 in `tools/draw-pilot-frame.py`. `tools/draw-pilot-frame.py` verifies both pins, applies the exclusions, and ranks each stratum by the ascending SHA-256 hex of `<seed>|<candidate_id>` with seed 20261214, which was chosen before any draw. Nothing else affects the order. Strata are chamber (House, Senate) by party (Democrat, Republican). An Independent uses the caucus party. Every source is an office press page or feed, so source type is not a stratum (D-31). The label for each case records the claim type instead. The drawn window is statement dates from 2025-01-03 to 2026-11-30. Exclusions, each recorded with its reason: date missing or outside the window; no official; official not in the roster or with no House or Senate chamber; the President, who casts no votes; a development source (a URL in `sources.json`). The statement date is nullable, so an undated statement is excluded and never takes its capture date. The frozen frame holds 1609 drafts, and 1518 are drawn: House Democrat 728, House Republican 731, Senate Democrat 35, Senate Republican 24. Excluded: outside window or no date 68, President 16, no chamber in roster 7, no official 0, development source 0. The date check runs first. Size the holdout to at least 10 unseen bill families, at most 5 answerable cases per family, about 42 answerable cases and 30 insufficient cases (~72 total). Keep every edition of a bill in one partition. Per D-30, the maintainer labels 18 cases per stratum (about 72) in rank order. The maintainer skips a draft, and records why, when its bill is in a development family or its family already holds 5 answerable cases. When a Senate stratum runs out, the maintainer records the shortfall and fills it from the House list of the same party, in rank order, starting at the first House rank not yet labeled. This is a labeling rule, not code.
 3. **Pre-register a checklist rubric.** Before inspecting holdout retrieval results, freeze concrete binary rules for: speaker origin (`MemberOwnWords`, `OfficeNarrative`, `QuotedThirdParty`), vote role (`SpecificMotion`, `WholeBillPackage`, `Procedural`, `NoIndividualCast`), motion polarity, bill-edition match, and insufficient-evidence triggers.
+#### Pilot labeling rubric
+
+Rubric version: v1
+
+Each retrieval report run names the rubric version. A change to any rule makes a new version. Cases labeled under v1 stay under v1.
+
+Apply the rules in order. Within a rule, the first yes wins. A label is the case form of `cases.json` plus a label field (D-33, D-35). The label field is a list of `key=value` pairs, separated by semicolons. Gold ids stay empty when the case is insufficient.
+
+Example label: `speaker=MemberOwnWords; host=other; role=WholeBillPackage; pol=adopt; edition=match; claim=position; why=I3`. No code parses the label today. The maintainer reads and writes it by hand, and the gold ids are the only part that code scores.
+
+**A. Speaker origin (key `speaker`)**
+
+1. The quote names or quotes someone other than the official of the host office. Family, a CEO, a local official, or another member all count. Label `QuotedThirdParty`. Example: `projected safety`, the Riley family statement. Reading another tracked official as the host is a wrong-speaker error.
+2. The text speaks about the official or the office in the third person. Label `OfficeNarrative`. Example: `immigration amendment`, where Britt's office describes the amendment.
+3. The text is first person, or a direct quote with the official as the named speaker. Label `MemberOwnWords`. When the release of another office hosts the quote, add `host=other`. Example: `platform deadline`, where Dean speaks in the Klobuchar release.
+4. The speaker is unclear. Label no origin and set `why=I1`.
+
+**B. Vote role (key `role`)**
+
+Read the question of the pinned roll call XML.
+
+1. No individual cast exists. A voice vote, unanimous consent, or Senate passage with no roll call all count. Label `NoIndividualCast`. Example: `victim experience`, where the Senate passed S. 146 by unanimous consent.
+2. The motion is not the merits. A table, recommit, cloture, waiver, rule, or suspend motion all count. Label `Procedural`. One exception: "Motion to Suspend the Rules and Pass" passes the bill. Label it `WholeBillPackage` with `proc=suspension`. Example: `roll104`. No existing trial case holds another procedural vote. The negative control for an inverted motion covers that gap.
+3. The vote is passage of a bill. Label `WholeBillPackage`. Example: `roll146`, passage of H.R. 3746, and `roll7`, passage of S. 5.
+4. The vote is an amendment or a motion that decides the cited provision. Label `SpecificMotion`. Examples: `roll3` for the S. 5 detention provision, and `roll141` for the H.R. 3746 sunset.
+
+**C. Role-valid support**
+
+A vote supports a quote only when all of these hold:
+
+- The role is `SpecificMotion` on the quoted provision. Passage of a bill also counts when the whole scope of the bill is the quote.
+- The member has a dated cast.
+- The polarity agrees with the claim.
+
+These limits come from D-35:
+
+- An office narrative supports a claim about an action. It never supports a position.
+- A whole-bill vote never supports a quote about one provision.
+- A procedural vote supports only a claim about that step. Name its polarity.
+- When a specific motion and a package vote both exist, gold holds only the specific motion. Example: `SNAP transfer, sunset` has gold `roll141` and not `roll146`.
+
+**D. Polarity (key `pol`)**
+
+1. A Yea vote adopts or passes the proposal. Label `adopt`. Example: `roll3`, where Yea adopted the amendment.
+2. A Yea vote kills, tables, or waives the proposal. Label `invert`. No existing trial case holds this. The negative control for an inverted procedural motion covers it.
+3. Otherwise label `neutral`.
+
+**E. Edition (key `edition`)**
+
+The label is `edition=match` when all of these hold:
+
+- The edition is dated at or before the cutoff.
+- The edition is the nearest edition before the vote.
+- The statement and the vote refer to the same provision, or to sections that the lineage maps.
+
+Add `shell=1` when a full substitute replaced the text. No existing trial case needs it. Otherwise label `edition=mismatch`. The case is then insufficient. Example: `immigration amendment` maps `119s5pcs/2` to `119s5es/2`, because `roll3` of 2025-01-15 comes before the edition of 2025-01-20.
+
+**F. Insufficient triggers (key `why`, gold empty)**
+
+Test the triggers in this order. The first yes wins.
+
+- `I1`: the speaker is unclear, or the origin is `QuotedThirdParty`. Example: `projected safety`.
+- `I2`: no `SpecificMotion` exists, and no role-valid whole-bill vote with an individual cast exists. No existing trial case holds this.
+- `I3`: only `NoIndividualCast` exists, or only a package or procedural vote exists for a provision quote. Examples: `victim experience`, and `SNAP transfer, exempt groups`, which has only `roll146`.
+- `I4`: the record is after the cutoff, or it has no body or no XML. No existing trial case holds this.
+- `I5`: the records cannot answer the quote. Example: `SNAP transfer, enrollment`, which asks for a net change in enrollment.
+- `I6`: the evidence exists only in the host release. No existing trial case holds this.
+
+**G. Claim type (key `claim`)**
+
+Label one of `action`, `number`, `outcome`, `position`, `commitment`, or `ceremonial`. Split a passage that holds an action and an effect into two cases. Example: `immigration amendment` is an `action`. `projected safety` is an `outcome`.
+
+**Out of scope**
+
+Skip a sponsorship claim (`BillEditionSponsorship`) and record the reason. The pilot adds no label for it.
+
 4. **Verify labels without a second human annotator.**
    - Run **deterministic code assertions** first: verify exact XML casts, exact bill-edition dates, exact quote offsets, and `as_of_utc` availability.
    - Perform **blinded intra-rater re-labeling** on at least 20 shuffled holdout cases separated by at least 7 days, hiding prior labels and method outputs. Require intra-rater Cohen's kappa of at least 0.80 on "sufficient vs. insufficient" and "role-valid support" before scoring any method. If kappa falls below 0.80, tighten the rubric and repeat.
