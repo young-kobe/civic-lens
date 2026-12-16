@@ -23,6 +23,10 @@ public static class BillFateWords
     public static string? Row(BillFurthestStage? furthest, BillStatusStage latest) =>
         furthest is { } stage && Rank(stage) > Rank(latest) ? Of(stage) : null;
 
+    /// <summary>The stored stage, or null when it is not known or when the pinned status goes past it. A stage that lags the status cannot be trusted, so a page counts it as unknown.</summary>
+    public static BillFurthestStage? ConsistentStage(BillFurthestStage? furthest, BillStatusStage latest) =>
+        furthest is { } stage && Rank(stage) >= Rank(latest) ? stage : null;
+
     private static int Rank(BillFurthestStage stage) => stage switch
     {
         BillFurthestStage.Introduced => 0,

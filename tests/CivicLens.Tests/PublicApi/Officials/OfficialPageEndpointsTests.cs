@@ -298,24 +298,54 @@ public sealed class OfficialPageEndpointsTests(PostgresCollection postgres)
         RESET session_replication_role;
         """);
 
+    private static IElement SponsoredFigure(IDocument page) =>
+        page.QuerySelectorAll(".official-figs > li").Single(item => item.TextContent.Contains("bills and resolutions sponsored"));
+
     [Fact]
     public async Task TheStageCountsReadTheFurthestStageOfThePublicBillsViewAndCoverExactlyTheSponsoredBills()
     {
-        await using var host = await StartAsync();
+        await using var host = await StartAsync(storeBillCounts: false);
+        await BillsSeed.AddBillsAsync(host.OperationalDatabase,
+            new SeededBill('4', "2024-05-01") { Congress = 118, BillNumber = 4, Sponsorships = [new("p0", "Sponsor", "2024-05-01")] },
+            new SeededBill('5', "2026-03-05") { BillType = "hres", BillNumber = 5, Sponsorships = [new("p0", "Sponsor", "2026-03-05")] },
+            new SeededBill('6', "2026-03-06") { BillNumber = 6, Sponsorships = [new("p0", "Sponsor", "2026-03-06", WithdrawnOn: "2026-04-01")] });
+        await StoredBillCounts.FillAsync(host.OperationalDatabase, 1, 119);
         await SeedStageAsync(host, '1', "PassedOneChamber");
         await SeedStageAsync(host, '2', "Introduced");
         await SeedStageAsync(host, '3', "BecameLaw");
+        await SeedStageAsync(host, '5', "Introduced");
+        await SeedStageAsync(host, '6', "Introduced");
 
         var page = await GetPageAsync(host, "/officials/p0.html");
 
-        var figure = page.QuerySelectorAll(".official-figs > li").Single(item => item.TextContent.Contains("bills and resolutions sponsored"));
-        Assert.Equal(["1Introduced. No chamber has passed it.", "1Passed one chamber.", "0Passed both chambers.", "0Became law."],
+        var figure = SponsoredFigure(page);
+        Assert.Equal(["3Introduced. No chamber has passed it.", "1Passed one chamber.", "0Passed both chambers.", "0Became law."],
             figure.QuerySelectorAll(".official-stages div").Select(item => item.TextContent));
-        Assert.Equal("2", figure.QuerySelector("b")!.TextContent);
+        Assert.Equal("4", figure.QuerySelector("b")!.TextContent);
         Assert.Single(figure.QuerySelectorAll(".official-stage-note"), note => note.TextContent == BillFateWords.OpenCongress);
         var rows = page.QuerySelectorAll("#bills .official-rows li").ToArray();
         Assert.Null(rows[0].QuerySelector(".official-fate"));
-        Assert.Equal("Passed one chamber. Congress still in session; this can change.", rows[1].QuerySelector(".official-fate")!.TextContent);
+        Assert.Equal("Passed one chamber. Congress still in session; this can change.", rows[3].QuerySelector(".official-fate")!.TextContent);
+    }
+
+    /// <summary>The stored stage can lag the pinned status. A count from a lagging stage would understate how far the bill got, so the page shows no count.</summary>
+    [Theory]
+    [InlineData("Received in the Senate.", "Introduced")]
+    [InlineData("Became Public Law No: 119-5.", "PassedBothChambers")]
+    public async Task AStoredStageThatLagsThePinnedStatusHidesEveryStageCount(string statusText, string storedStage)
+    {
+        await using var host = await StartAsync();
+        await SeedStageAsync(host, '1', "PassedOneChamber");
+        await SeedStageAsync(host, '2', storedStage);
+        await ViewsSeed.ExecuteAsync(host.OperationalDatabase, $"""
+            SET session_replication_role = replica;
+            {PublicRecordPageRows.PinnedStatus(1, new string('2', 64), statusText, "2026-03-05", 1)}
+            """);
+
+        var page = await GetPageAsync(host, "/officials/p0.html");
+
+        Assert.Null(page.QuerySelector(".official-stages"));
+        Assert.Equal("2", SponsoredFigure(page).QuerySelector("b")!.TextContent);
     }
 
     [Fact]

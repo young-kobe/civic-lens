@@ -17,8 +17,8 @@ public sealed class BillFurthestStageView : Migration
         migrationBuilder.Sql(WithStage);
     }
 
-    // Postgres cannot drop a column of a view that other views read, so the rollback keeps the column as NULL. It drops the read of the base column,
-    // so the rollback of BillHistoryFurthestStage can drop that column.
+    // CREATE OR REPLACE VIEW cannot drop a column, and other views depend on public_api.bills, so the rollback keeps the column as NULL.
+    // It drops the read of the base column, so the rollback of BillHistoryFurthestStage can drop that column.
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.Sql(WithoutStage);

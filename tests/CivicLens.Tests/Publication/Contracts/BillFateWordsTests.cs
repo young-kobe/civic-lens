@@ -58,4 +58,17 @@ public sealed class BillFateWordsTests
         Assert.Null(BillFateWords.Row(null, BillStatusStage.InCommittee));
         Assert.Null(BillFateWords.Row(null, BillStatusStage.Other));
     }
+
+    [Theory]
+    [InlineData(BillFurthestStage.Introduced, BillStatusStage.InCommittee, BillFurthestStage.Introduced)]
+    [InlineData(BillFurthestStage.PassedOneChamber, BillStatusStage.PassedHouse, BillFurthestStage.PassedOneChamber)]
+    [InlineData(BillFurthestStage.PassedBothChambers, BillStatusStage.PassedSenate, BillFurthestStage.PassedBothChambers)]
+    [InlineData(BillFurthestStage.BecameLaw, BillStatusStage.BecameLaw, BillFurthestStage.BecameLaw)]
+    [InlineData(BillFurthestStage.Introduced, BillStatusStage.PassedHouse, null)]
+    [InlineData(BillFurthestStage.PassedBothChambers, BillStatusStage.BecameLaw, null)]
+    [InlineData(null, BillStatusStage.Other, null)]
+    public void AStoredStageThatTheStatusGoesPastIsNotKnown(BillFurthestStage? furthest, BillStatusStage latest, BillFurthestStage? expected)
+    {
+        Assert.Equal(expected, BillFateWords.ConsistentStage(furthest, latest));
+    }
 }

@@ -86,11 +86,11 @@ internal static class OfficialPageQueries
         """;
 
     // The same bills as release_official_bill_counts.sponsored: each distinct bill of the Congress that names the official as sponsor.
+    // The pinned status joins in, so a stored stage that lags the status can be refused.
     private const string BillStagesSql = $"""
-        SELECT b.furthest_stage, count(DISTINCT b.record_id)::integer
-        {SponsorshipBillsSql}
-         {SponsorFilter} AND b.congress = @congress
-         GROUP BY b.furthest_stage
+        SELECT b.furthest_stage, b.bill_type, t.latest_action_text, count(DISTINCT b.record_id)::integer
+        {SponsoredBillsSql} AND b.congress = @congress
+         GROUP BY b.furthest_stage, b.bill_type, t.latest_action_text
         """;
 
     private const string ExecutiveSql = """
@@ -172,7 +172,8 @@ internal static class OfficialPageQueries
         return [.. bills];
     }
 
-    /// <summary>Reads how many bills the official sponsored in the Congress at each furthest stage. A null stage is a row of its own, so the page can refuse every count.</summary>
+    /// <summary>Reads how many bills the official sponsored in the Congress at each furthest stage. A bill with no stored stage, or with a status that goes past its stored stage,
+    /// counts at a null stage, so the page can refuse every count.</summary>
     public static async Task<OfficialBillStageData[]> ReadBillStagesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string officialId, int congress,
         CancellationToken cancellationToken)
     {
@@ -182,7 +183,10 @@ internal static class OfficialPageQueries
         var stages = new List<OfficialBillStageData>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
-            stages.Add(new(ViewColumns.NullableEnum<BillFurthestStage>(reader, 0), reader.GetInt32(1)));
+        {
+            var latest = ViewColumns.Text(reader, 2) is { } action ? BillStatusMeaning.StageOf(action, reader.GetString(1)) : BillStatusStage.Other;
+            stages.Add(new(BillFateWords.ConsistentStage(ViewColumns.NullableEnum<BillFurthestStage>(reader, 0), latest), reader.GetInt32(3)));
+        }
         return [.. stages];
     }
 

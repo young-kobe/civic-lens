@@ -712,6 +712,16 @@ public sealed class OfficialProfilePageTests
         Assert.Equal(unchanged.QuerySelector("#bills .official-rows")!.OuterHtml, page.QuerySelector("#bills .official-rows")!.OuterHtml);
     }
 
+    [Fact]
+    public async Task ARowWithNoLatestActionAndAStoredStageThatPassedOneChamberShowsThatFate()
+    {
+        var bill = Member().Bills[0] with { LatestAction = null, FurthestStage = BillFurthestStage.PassedOneChamber };
+
+        var page = await RenderAsync<OfficialProfilePage>(Member() with { Bills = [bill] });
+
+        Assert.StartsWith("Passed one chamber.", page.QuerySelector("#bills .official-fate")!.TextContent);
+    }
+
     private static Task<IDocument> RenderAsync<TComponent>(object data) where TComponent : IComponent =>
         ListPageRender.RenderAsync<TComponent>(data, "Data");
 
