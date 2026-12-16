@@ -348,6 +348,25 @@ public sealed class OfficialPageEndpointsTests(PostgresCollection postgres)
         Assert.Equal("2", SponsoredFigure(page).QuerySelector("b")!.TextContent);
     }
 
+    /// <summary>The stage counts refuse a stored stage that lags the pinned status. The base rate must refuse it too, or its passed count leaves out a bill that the status says passed.</summary>
+    [Fact]
+    public async Task TheBaseRateIsAbsentWhenAStoredStageLagsThePinnedStatusAndTheStageCountsAreHidden()
+    {
+        await using var host = await StartAsync();
+        await SeedStageAsync(host, '1', "PassedOneChamber");
+        await SeedStageAsync(host, '2', "Introduced");
+        await ViewsSeed.ExecuteAsync(host.OperationalDatabase, $"""
+            SET session_replication_role = replica;
+            {PublicRecordPageRows.PinnedStatus(1, new string('2', 64), "Received in the Senate.", "2026-03-05", 1)}
+            """);
+        await StoredBillCounts.RefreshFateCountsAsync(host.OperationalDatabase, 1);
+
+        var page = await GetPageAsync(host, "/officials/p0.html");
+
+        Assert.Null(page.QuerySelector(".official-stages"));
+        Assert.Empty(BaseRateNotes(page));
+    }
+
     private const string TrackedOnlySome = "This site tracks only some bills, so this is not the rate for all of Congress.";
 
     private static IEnumerable<string> BaseRateNotes(IDocument page) =>

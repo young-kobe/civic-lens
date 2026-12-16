@@ -685,7 +685,7 @@ p.official-row-title { font-weight: 700; line-height: 1.35; overflow-wrap: anywh
     .official-layout > .official-head, .official-main, .official-rail { grid-column: auto; grid-row: auto; }
     .official-rail { position: static; }
     .official-rail .official-figs { grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); }
-    .official-figs li:has(.official-stages) { grid-column: 1 / -1; }
+    .official-figs li:has(.official-stage-note) { grid-column: 1 / -1; }
 }
 
 /* Party bar: one bar of labeled segments for a party, a chamber, or any group. Blue marks Democrats and red marks Republicans. Gray marks a count that is not a side. Each fill has its own shape, so color is never the only cue. */

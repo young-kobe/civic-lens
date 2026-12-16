@@ -87,6 +87,6 @@ public sealed class BillFateWordsTests
     public void AMissingLatestActionRanksAsOtherAndAnActionReadsItsOwnStage()
     {
         Assert.Equal(BillStatusStage.Other, BillFateWords.LatestStage(null, "hr"));
-        Assert.Equal(BillStatusMeaning.StageOf("Became Public Law No: 119-5.", "hr"), BillFateWords.LatestStage("Became Public Law No: 119-5.", "hr"));
+        Assert.Equal(BillStatusStage.BecameLaw, BillFateWords.LatestStage("Became Public Law No: 119-5.", "hr"));
     }
 }

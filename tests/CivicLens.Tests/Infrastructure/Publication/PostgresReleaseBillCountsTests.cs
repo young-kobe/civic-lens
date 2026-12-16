@@ -277,6 +277,37 @@ public sealed class PostgresReleaseBillCountsTests(PostgresCollection postgres) 
         Assert.Equal(["119|House|2|1|0", "119|Senate|3|2|1"], await FatesAsync(1));
     }
 
+    /// <summary>A stored stage that the pinned status goes past cannot be trusted, and the official page refuses its stage counts then. The snapshot must count such a bill apart, or the base rate leaves it out of the passed count.</summary>
+    [Fact]
+    public async Task FateCountsCountABillApartWhenItsPinnedStatusGoesPastTheStoredStageOrHasNoStageYet()
+    {
+        await AddReleaseAsync(1, Published);
+        await AddReleaseOfficialsAsync(1, "p1");
+        foreach (var id in "abcd") await AddActionRevisionAsync(Action(id, 119, [Sponsor("p1")]) with { BillType = "hr" }, 1);
+        await AddStageAsync(1, 'a', "Introduced");
+        await AddStageAsync(1, 'b', "PassedOneChamber");
+        await AddStageAsync(1, 'c', "Introduced");
+        await AddStageAsync(1, 'd', "Introduced");
+        await AddStatusAsync(1, 'a', "'PassedHouse'");
+        await AddStatusAsync(1, 'b', "'PassedHouse'");
+        await AddStatusAsync(1, 'c', "NULL");
+
+        await FillAsync(1, 119);
+
+        Assert.Equal(["119|House|4|1|2"], await FatesAsync(1));
+    }
+
+    [Fact]
+    public async Task FateCountsRefuseABillTypeThatNoChamberOwns()
+    {
+        await AddReleaseAsync(1, Published);
+        await AddReleaseOfficialsAsync(1, "p1");
+        await AddActionRevisionAsync(Action('a', 119, [Sponsor("p1")]) with { BillType = "xyz" }, 1);
+        await AddStageAsync(1, 'a', "Introduced");
+
+        await Assert.ThrowsAnyAsync<Exception>(() => FillAsync(1, 119));
+    }
+
     [Fact]
     public async Task OwnerBackfillAddsTheFateCountsToAReleaseThatLacksThemAndRefusesAChangedSnapshot()
     {
@@ -508,6 +539,12 @@ public sealed class PostgresReleaseBillCountsTests(PostgresCollection postgres) 
     private Task<string[]> FatesAsync(int release) => ReadAsync($"""
         SELECT congress || '|' || origin_chamber || '|' || bills || '|' || passed_chamber || '|' || unknown_stage
           FROM release_bill_fate_counts WHERE release_number = {release} ORDER BY origin_chamber
+        """);
+
+    private Task AddStatusAsync(int release, char id, string status) => ExecuteAsync($"""
+        SET session_replication_role = replica;
+        INSERT INTO release_bill_statuses (release_number, record_id, latest_action_text, latest_action_date, read_at_utc_ticks, status)
+        VALUES ({release}, '{new string(id, 64)}', 'Text.', '2026-03-05', 1, {status});
         """);
 
     private Task AddStageAsync(int release, char id, string stage) => ExecuteAsync($"""
