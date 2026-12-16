@@ -33,15 +33,15 @@ Each retrieval report run names the rubric version. A change to any rule makes a
 
 A label is the case form of `cases.json` plus a label field (D-33, D-35). The label field is a list of `key=value` pairs, separated by semicolons. The keys are `speaker`, `host`, `role`, `pol`, `edition`, `claim`, and `why`. Write `host` only for a quote that another office hosts. Write `why` only for an insufficient case. Write `role`, `pol`, and `edition` only when the case has a vote or an edition to judge. Gold ids stay empty when the case is insufficient.
 
-The official of a case is the official that the statement is about. The cutoff of a case is its statement date, the second field of the case.
+The official of a holdout case is the official of its frame row: the first speaker of the draft revision at the release. A development case names its official in its label text. The cutoff of a case is its statement date, the second field of the case.
 
-Example label: `speaker=MemberOwnWords; host=other; role=WholeBillPackage; pol=adopt; edition=match; claim=position; why=I3`. No code parses the label today. The maintainer reads and writes it by hand. Code scores only the gold ids.
+Example label: `speaker=MemberOwnWords; host=other; role=WholeBillPackage; pol=adopt; edition=match; claim=position; why=I2`. No code parses the label today. The maintainer reads and writes it by hand. Code scores only the gold ids.
 
 Within each rule, test the items in order. The first yes wins.
 
 **A. Speaker origin (key `speaker`)**
 
-1. The quoted words belong to someone other than the official of the case, such as family, a CEO, a local official, or another member. Label `QuotedThirdParty`. Example: `projected safety`, the Riley family statement.
+1. The quoted words belong to a person other than the official of the case or that official's office, such as family, a CEO, a local official, or another member. Label `QuotedThirdParty`. Example: `projected safety`, the Riley family statement.
 2. The host office speaks about the official in the third person. Label `OfficeNarrative`. Example: `immigration amendment`, where Britt's office describes the amendment.
 3. The official of the case speaks in the first person, or is the named speaker of a direct quote. Label `MemberOwnWords`. When the release of another office hosts the quote, add `host=other`. Example: `platform deadline`, where Dean speaks in the Klobuchar release.
 4. The speaker is unclear. Write no `speaker` and set `why=I1`.
@@ -50,7 +50,7 @@ Reading the words of another person as the words of the official of the case is 
 
 **B. Vote role (key `role`)**
 
-`role` is the role of the gold vote. In an insufficient case, it is the role of the most specific vote found, or it is left out. Read the question of the pinned roll call XML.
+`role` is the role of the gold vote. In an insufficient case, it is the role of the most specific vote found in the chamber of the official of the case, or it is left out. Read the question of the pinned roll call XML.
 
 1. No individual cast exists. A voice vote, unanimous consent, or Senate passage with no roll call all count. Label `NoIndividualCast`. Example: `victim experience`, where the Senate passed S. 146 by unanimous consent.
 2. The question is a motion that is not the merits, such as table, recommit, cloture, waive, or a rule. Label `Procedural`. A motion to suspend the rules and pass a bill decides passage, so it is not this item.
@@ -64,7 +64,7 @@ No existing trial case holds a procedural vote. The negative control for an inve
 A vote supports a quote only when all of these hold:
 
 - The role fits the claim. A `SpecificMotion` fits a claim about the provision it decides. A `WholeBillPackage` fits only a claim about the whole bill. A `Procedural` vote fits only a claim about that step, with its polarity named.
-- The member has a dated cast.
+- The official of the case has a dated cast.
 - The polarity agrees with the claim.
 
 These limits come from D-35:
@@ -81,7 +81,9 @@ These limits come from D-35:
 
 **E. Edition (key `edition`)**
 
-1. The gold edition is dated at or before the cutoff, and it holds the provision that the vote decided, directly or through a lineage row of `cases.json`. Label `match`. Example: `immigration amendment`. `roll3` amended `119s5pcs/2`, the lineage maps it to `119s5es/2`, and that edition is dated on the cutoff, 2025-01-20.
+The cited edition is the gold edition. In an insufficient case, it is the edition found.
+
+1. The cited edition is dated at or before the cutoff, and it holds the provision that the vote decided, directly or through a lineage row of `cases.json`. Label `match`. Example: `immigration amendment`. `roll3` decided the change that the lineage maps from `119s5pcs/2` to `119s5es/2`. That edition is dated on the cutoff, 2025-01-20.
 2. A full substitute replaced the text of the bill, so no lineage row maps the provision. Label `shell`. The case is insufficient. No existing trial case holds this.
 3. Otherwise label `mismatch`. The case is insufficient.
 
@@ -90,11 +92,11 @@ These limits come from D-35:
 Test the triggers in this order. The first yes wins.
 
 - `I1`: the speaker is unclear, or the origin is `QuotedThirdParty`. Example: `projected safety`.
-- `I3`: only `NoIndividualCast` exists, or only a package or procedural vote exists for a provision quote. Examples: `victim experience`, and, under v1, `SNAP transfer, exempt groups`, whose only vote is the package vote `roll146`.
-- `I4`: the record is after the cutoff, or it has no body or no XML. No existing trial case holds this.
-- `I5`: the records cannot answer the quote. Example: `SNAP transfer, enrollment`, which asks for a net change in enrollment.
-- `I6`: the only source of the claimed fact is the release that holds the quote, and no record confirms it. No existing trial case holds this.
-- `I2`: no vote gives role-valid support under rule C for any other reason. This covers an edition `shell` or `mismatch`, an office narrative that states a position, and a procedural vote offered for another claim.
+- `I2`: only `NoIndividualCast` exists, or only a package or procedural vote exists for a provision quote. Examples: `victim experience`, and, under v1, `SNAP transfer, exempt groups`, whose only vote is the package vote `roll146`.
+- `I3`: the record is after the cutoff, or it has no body or no XML. No existing trial case holds this.
+- `I4`: the records cannot answer the quote. Example: `SNAP transfer, enrollment`, which asks for a net change in enrollment.
+- `I5`: the only source of the claimed fact is the release that holds the quote, and no record confirms it. No existing trial case holds this.
+- `I6`: no vote gives role-valid support under rule C for any other reason. This covers an edition `shell` or `mismatch`, an office narrative that states a position, and a procedural vote offered for another claim.
 
 The development cases in `cases.json` were labeled before v1. The SNAP cases still list `roll146` as gold, and `platform deadline` lists the package vote `roll104` for a provision quote. They stay as they are, because they are development data and the SNAP cases are outside the 119th Congress scope of the pilot. Only holdout cases use v1.
 
@@ -104,7 +106,7 @@ Label one of `action`, `number`, `outcome`, `position`, `commitment`, or `ceremo
 
 **Agreement measures**
 
-"Sufficient vs insufficient" compares whether the gold ids are empty. "Role-valid support" compares whether two labelings of a sufficient case hold the same gold vote ids.
+"Sufficient vs insufficient" compares whether the gold ids are empty. "Role-valid support" takes the set of gold vote ids of each case as its category, over all cases. An empty set is its own category.
 
 **Out of scope**
 
