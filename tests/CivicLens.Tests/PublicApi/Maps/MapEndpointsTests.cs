@@ -122,6 +122,7 @@ public sealed class MapEndpointsTests(PostgresCollection postgres)
 
         await ViewsSeed.ExecuteAsync(database, """
             DELETE FROM release_official_bill_counts WHERE release_number = 1;
+            DELETE FROM release_bill_fate_counts WHERE release_number = 1;
             DELETE FROM release_bill_counts WHERE release_number = 1;
             """);
         var beforeBillSnapshot = await ReadAsync(host, IssuePath);
