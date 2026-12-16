@@ -184,6 +184,14 @@ END
 - check ck_release_bill_counts_congress: congress > 0
 - check ck_release_bill_counts_expected_member_row_count: expected_member_row_count >= 0
 
+## release_bill_fate_counts
+
+- pk (release_number, congress, origin_chamber)
+- fk (release_number, congress) -> release_bill_counts (release_number, congress) on delete restrict
+- cols release_number integer, congress integer, origin_chamber varchar(16), bills integer, passed_chamber integer, unknown_stage integer
+- check ck_release_bill_fate_counts_counts: passed_chamber >= 0 AND unknown_stage >= 0 AND (passed_chamber + unknown_stage) <= bills
+- check ck_release_bill_fate_counts_origin_chamber: origin_chamber in ('House', 'Senate')
+
 ## release_bill_histories
 
 - pk (release_number, record_id)

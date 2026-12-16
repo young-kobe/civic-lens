@@ -348,6 +348,85 @@ public sealed class OfficialPageEndpointsTests(PostgresCollection postgres)
         Assert.Equal("2", SponsoredFigure(page).QuerySelector("b")!.TextContent);
     }
 
+    /// <summary>The stage counts refuse a stored stage that lags the pinned status. The base rate must refuse it too, or its passed count leaves out a bill that the status says passed.</summary>
+    [Fact]
+    public async Task TheBaseRateIsAbsentWhenAStoredStageLagsThePinnedStatusAndTheStageCountsAreHidden()
+    {
+        await using var host = await StartAsync();
+        await SeedStageAsync(host, '1', "PassedOneChamber");
+        await SeedStageAsync(host, '2', "Introduced");
+        await SeedStageAsync(host, '3', "Introduced");
+        await ViewsSeed.ExecuteAsync(host.OperationalDatabase, $"""
+            SET session_replication_role = replica;
+            {PublicRecordPageRows.PinnedStatus(1, new string('2', 64), "Received in the Senate.", "2026-03-05", 1, "PassedHouse")}
+            """);
+        await StoredBillCounts.RefreshFateCountsAsync(host.OperationalDatabase, 1);
+
+        var page = await GetPageAsync(host, "/officials/p0.html");
+
+        Assert.Null(page.QuerySelector(".official-stages"));
+        Assert.Empty(BaseRateNotes(page));
+    }
+
+    private const string TrackedOnlySome = "This site tracks only some bills, so this is not the rate for all of Congress.";
+
+    private static IEnumerable<string> BaseRateNotes(IDocument page) =>
+        page.QuerySelectorAll(".official-stage-note").Select(note => note.TextContent).Where(text => text.StartsWith("Of the ", StringComparison.Ordinal));
+
+    /// <summary>The numerator reads the same stored stage as the stage counts, and the denominator holds only bills that began in the chamber of the official.</summary>
+    [Fact]
+    public async Task TheBaseRateCountsTheBillsOfTheCongressThatBeganInTheChamberOfTheOfficialByTheStoredStage()
+    {
+        await using var host = await StartAsync();
+        await BillsSeed.AddBillsAsync(host.OperationalDatabase,
+            new SeededBill('5', "2026-03-05") { BillType = "sres", BillNumber = 5, Sponsorships = [new("p1", "Sponsor", "2026-03-05")] });
+        await SeedStageAsync(host, '1', "PassedOneChamber");
+        await SeedStageAsync(host, '2', "Introduced");
+        await SeedStageAsync(host, '3', "BecameLaw");
+        await SeedStageAsync(host, '5', "PassedBothChambers");
+        await StoredBillCounts.RefreshFateCountsAsync(host.OperationalDatabase, 1);
+
+        var page = await GetPageAsync(host, "/officials/p0.html");
+
+        Assert.Equal([$"Of the 3 bills and resolutions on this site from the 119th Congress that began in the House, 2 passed a chamber. {TrackedOnlySome}"], BaseRateNotes(page));
+    }
+
+    /// <summary>A release written before the snapshot, or a bill with no stored stage, must show nothing. A guess would understate how many bills passed.</summary>
+    [Fact]
+    public async Task TheBaseRateIsAbsentWhenTheReleaseHoldsNoSnapshotOrABillHasNoStoredStage()
+    {
+        await using var host = await StartAsync();
+        await SeedStageAsync(host, '1', "PassedOneChamber");
+        await SeedStageAsync(host, '2', "Introduced");
+        await StoredBillCounts.RefreshFateCountsAsync(host.OperationalDatabase, 1);
+
+        var unknownStage = await GetPageAsync(host, "/officials/p0.html");
+        await ViewsSeed.ExecuteAsync(host.OperationalDatabase, "DELETE FROM release_bill_fate_counts");
+        var noSnapshot = await GetPageAsync(host, "/officials/p0.html");
+
+        Assert.Empty(BaseRateNotes(unknownStage));
+        Assert.Empty(BaseRateNotes(noSnapshot));
+        Assert.Equal("2", SponsoredFigure(noSnapshot).QuerySelector("b")!.TextContent);
+    }
+
+    /// <summary>The stored stage PassedOneChamber is consistent with a status that says the bill reached the other chamber, so the counts stay.</summary>
+    [Fact]
+    public async Task AStoredStageOfOneChamberStaysConsistentWithAStatusOfReceivedInTheSenateAndKeepsTheCounts()
+    {
+        await using var host = await StartAsync();
+        await SeedStageAsync(host, '1', "PassedOneChamber");
+        await SeedStageAsync(host, '2', "Introduced");
+        await ViewsSeed.ExecuteAsync(host.OperationalDatabase, $"""
+            SET session_replication_role = replica;
+            {PublicRecordPageRows.PinnedStatus(1, new string('1', 64), "Received in the Senate.", "2026-03-05", 1)}
+            """);
+
+        var page = await GetPageAsync(host, "/officials/p0.html");
+
+        Assert.Equal(["1Introduced. No chamber has passed it.", "1Passed one chamber.", "0Passed both chambers.", "0Became law."],
+            SponsoredFigure(page).QuerySelectorAll(".official-stages div").Select(item => item.TextContent));
+    }
+
     [Fact]
     public async Task OneSponsoredBillWithNoStoredStageHidesEveryStageCount()
     {

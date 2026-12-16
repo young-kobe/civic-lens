@@ -10,7 +10,7 @@ namespace CivicLens.Infrastructure.Publication;
 
 /// <summary>
 /// Owns the expected bill counts of one immutable release. The writer saves them from temporary tables, and the read-only verifier reads the same text as common table expressions.
-/// The same snapshot holds the official record counts of <see cref="ReleaseOfficialRecordCounts"/>, so one write and one verification serve both.
+/// The same snapshot holds the official record counts of <see cref="ReleaseOfficialRecordCounts"/> and the bill fate counts of <see cref="ReleaseBillFateCounts"/>, so one write and one verification serve all three.
 /// </summary>
 internal static class ReleaseBillCounts
 {
@@ -23,12 +23,18 @@ internal static class ReleaseBillCounts
 
     /// <summary>The bills of the release that the public bill views show, read from <c>selected</c>. The one owner of that filter at the base tables.</summary>
     internal const string EligibleBillsBody = """
-        SELECT a.record_id, a.revision_number, a.congress
+        SELECT a.record_id, a.revision_number, a.congress, a.bill_type
           FROM selected s
           JOIN action_revisions a ON a.record_id = s.record_id AND a.revision_number = s.revision_number
          WHERE s.kind = 'action' AND a.headline IS NOT NULL AND a.event_on IS NOT NULL
            AND EXISTS (SELECT 1 FROM action_revision_sponsorships p
                         WHERE p.record_id = a.record_id AND p.revision_number = a.revision_number)
+        """;
+
+    /// <summary>The CTE prefix of a read that needs <c>selected</c> and <c>expected_release_eligible_bills</c>. {0} is the release number.</summary>
+    internal const string EligibleBillsCtes = $$"""
+        WITH selected AS MATERIALIZED ({{SelectedBody}}),
+             expected_release_eligible_bills AS MATERIALIZED ({{EligibleBillsBody}})
         """;
 
     private const string OfficialCountsBody = """
@@ -93,8 +99,7 @@ internal static class ReleaseBillCounts
         """;
 
     private const string ExpectedCtes = $$"""
-        WITH selected AS MATERIALIZED ({{SelectedBody}}),
-             expected_release_eligible_bills AS MATERIALIZED ({{EligibleBillsBody}}),
+        {{EligibleBillsCtes}},
              expected_release_official_bill_counts AS MATERIALIZED ({{OfficialCountsBody}}),
              coverage AS ({{CoverageBody}}),
              bill_totals AS ({{BillTotalsBody}}),
@@ -157,7 +162,7 @@ internal static class ReleaseBillCounts
           JOIN vote_revisions v ON v.record_id = requested.id AND v.revision_number = requested.number
         """;
 
-    /// <summary>Writes the bill counts and the official record counts of the release. It returns false when it wrote no row, because an exact snapshot exists.</summary>
+    /// <summary>Writes the bill counts, the official record counts, and the bill fate counts of the release. It returns false when it wrote no row, because an exact snapshot exists.</summary>
     public static async Task<bool> FillAsync(CollectionAttemptDbContext db, int releaseNumber, int? releaseCongress,
         IReadOnlyCollection<PublishedRevisionBinding> bindings,
         CancellationToken cancellationToken)
@@ -172,7 +177,8 @@ internal static class ReleaseBillCounts
         await db.Database.ExecuteSqlRawAsync(ExpectedTotalsSql, [releaseNumber, CongressParameter(releaseCongress)], cancellationToken);
         var billsAdded = await FillBillsAsync(db, releaseNumber, cancellationToken);
         var recordsAdded = await ReleaseOfficialRecordCounts.FillAsync(db, releaseNumber, cancellationToken);
-        return billsAdded || recordsAdded;
+        var fatesAdded = await ReleaseBillFateCounts.FillAsync(db, releaseNumber, cancellationToken);
+        return billsAdded || recordsAdded || fatesAdded;
     }
 
     private static async Task<bool> FillBillsAsync(CollectionAttemptDbContext db, int releaseNumber, CancellationToken cancellationToken)
@@ -193,7 +199,7 @@ internal static class ReleaseBillCounts
         return true;
     }
 
-    /// <summary>Compares the saved bill counts and official record counts with the expected counts in both directions. It writes nothing, so it runs in a read-only transaction.</summary>
+    /// <summary>Compares the saved bill counts, official record counts, and bill fate counts with the expected counts in both directions. It writes nothing, so it runs in a read-only transaction.</summary>
     public static async Task<BillCountStatus> VerifyAsync(CollectionAttemptDbContext db, int releaseNumber, int? releaseCongress,
         CancellationToken cancellationToken)
     {
@@ -201,7 +207,8 @@ internal static class ReleaseBillCounts
             .SingleAsync(cancellationToken);
         var bills = !row.HasRows ? BillCountStatus.MissingRows : row.Matches ? BillCountStatus.Verified : BillCountStatus.DifferentRows;
         var records = await ReleaseOfficialRecordCounts.VerifyAsync(db, releaseNumber, cancellationToken);
-        return Worse(bills, records);
+        var fates = await ReleaseBillFateCounts.VerifyAsync(db, releaseNumber, cancellationToken);
+        return Worse(Worse(bills, records), fates);
     }
 
     // A changed row outranks a missing snapshot, which outranks a verified one.

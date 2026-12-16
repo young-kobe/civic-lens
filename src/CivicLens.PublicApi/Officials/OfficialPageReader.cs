@@ -38,6 +38,9 @@ public sealed class OfficialPageReader(NpgsqlDataSource views)
         var stages = detail.Bills is { Sponsored: > 0 } sponsored
             ? await OfficialPageQueries.ReadBillStagesAsync(connection, transaction, id, sponsored.Congress, cancellationToken)
             : [];
+        var baseRate = detail.Bills is { } billsFigure && ChamberOf(page.Kind) is { } chamber
+            ? await OfficialPageQueries.ReadBillBaseRateAsync(connection, transaction, billsFigure.Congress, chamber, cancellationToken)
+            : null;
         var statements = await OfficialPageQueries.ReadStatementsAsync(connection, transaction, id, cancellationToken);
         return page with
         {
@@ -48,10 +51,18 @@ public sealed class OfficialPageReader(NpgsqlDataSource views)
             HasLinkedStatements = statements.Length > 0 || await OfficialPageQueries.ReadHasBillLinkedStatementAsync(connection, transaction, id, cancellationToken),
             Bills = bills,
             BillStages = stages,
+            BillBaseRate = baseRate,
             // Only a page that shows bills has a "See all" link that needs the count.
             RecordBills = bills.Length > 0 ? await OfficialRecordQueries.ReadBillCountAsync(connection, transaction, id, cancellationToken) : 0
         };
     }
+
+    private static PublishedChamber? ChamberOf(PublishedOfficeKind? kind) => kind switch
+    {
+        PublishedOfficeKind.Senator => PublishedChamber.Senate,
+        PublishedOfficeKind.Representative => PublishedChamber.House,
+        _ => null
+    };
 
     private static OfficialPageData Profile(OfficialDetail detail, long? publishedAtUtcTicks)
     {

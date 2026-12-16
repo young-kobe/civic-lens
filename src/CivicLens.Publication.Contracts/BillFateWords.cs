@@ -27,6 +27,13 @@ public static class BillFateWords
     public static BillFurthestStage? ConsistentStage(BillFurthestStage? furthest, BillStatusStage latest) =>
         furthest is { } stage && Rank(stage) >= Rank(latest) ? stage : null;
 
+    /// <summary>True when the stage is past one chamber: the bill passed a chamber or went further. The base rate numerator rule. The snapshot writer calls it.</summary>
+    public static bool PassedChamber(BillFurthestStage stage) => Rank(stage) >= 1;
+
+    /// <summary>The stage of the latest action. A missing action ranks as <see cref="BillStatusStage.Other"/>.</summary>
+    public static BillStatusStage LatestStage(string? latestAction, string billType) =>
+        latestAction is null ? BillStatusStage.Other : BillStatusMeaning.StageOf(latestAction, billType);
+
     private static int Rank(BillFurthestStage stage) => stage switch
     {
         BillFurthestStage.Introduced => 0,

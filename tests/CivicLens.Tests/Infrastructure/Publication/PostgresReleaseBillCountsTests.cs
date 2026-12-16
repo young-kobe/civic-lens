@@ -221,10 +221,13 @@ public sealed class PostgresReleaseBillCountsTests(PostgresCollection postgres) 
     [InlineData("DELETE FROM release_official_bill_counts WHERE official_id = 'p2'", BillCountStatus.DifferentRows)]
     [InlineData("INSERT INTO release_officials (release_number, official_id, name) VALUES (1, 'p3', 'p3'); INSERT INTO release_official_bill_counts (release_number, congress, official_id, sponsored, cosponsored) VALUES (1, 119, 'p3', 1, 0)", BillCountStatus.DifferentRows)]
     [InlineData("INSERT INTO release_bill_counts (release_number, congress, bills, expected_member_row_count) VALUES (1, 118, 0, 0)", BillCountStatus.DifferentRows)]
-    [InlineData("DELETE FROM release_official_bill_counts; DELETE FROM release_bill_counts", BillCountStatus.MissingRows)]
+    [InlineData("DELETE FROM release_official_bill_counts; DELETE FROM release_bill_fate_counts; DELETE FROM release_bill_counts", BillCountStatus.MissingRows)]
     [InlineData("UPDATE release_official_record_counts SET bills = 2 WHERE official_id = 'p1'", BillCountStatus.DifferentRows)]
     [InlineData("DELETE FROM release_official_record_counts WHERE official_id = 'p2'", BillCountStatus.DifferentRows)]
     [InlineData("DELETE FROM release_official_record_counts", BillCountStatus.MissingRows)]
+    [InlineData("UPDATE release_bill_fate_counts SET unknown_stage = 0 WHERE release_number = 1", BillCountStatus.DifferentRows)]
+    [InlineData("INSERT INTO release_bill_fate_counts (release_number, congress, origin_chamber, bills, passed_chamber, unknown_stage) VALUES (1, 119, 'Senate', 0, 0, 0)", BillCountStatus.DifferentRows)]
+    [InlineData("DELETE FROM release_bill_fate_counts", BillCountStatus.MissingRows)]
     public async Task VerifierFindsMissingExtraAndChangedRowsInBothDirectionsAndTreatsNoRowsAsAFailure(string mutation, BillCountStatus expected)
     {
         await SeedConvertibleReleaseAsync();
@@ -251,6 +254,77 @@ public sealed class PostgresReleaseBillCountsTests(PostgresCollection postgres) 
         await ExecuteAsync("UPDATE release_official_record_counts SET votes = 3 WHERE official_id = 'p2'");
         await Assert.ThrowsAsync<BillCountRefusedException>(() => publications.CommitBillCountsAsync(release, members, NoServedDirectory, default));
         Assert.Equal(["p1|0|0|1|0|0", "p2|0|3|0|0|0"], await RecordCountsAsync(1));
+    }
+
+    /// <summary>The base rate numerator counts the stored furthest stage past one chamber, the same stage that the official page counts. A bill with no stored stage is counted apart, so a page can refuse a partial rate.</summary>
+    [Fact]
+    public async Task FateCountsSplitTheBillsByChamberOfOriginAndCountOnlyStoredStagesPastOneChamber()
+    {
+        await AddReleaseAsync(1, Published);
+        await AddReleaseOfficialsAsync(1, "p1");
+        await AddActionRevisionAsync(Action('a', 119, [Sponsor("p1")]) with { BillType = "hr" }, 1);
+        await AddActionRevisionAsync(Action('b', 119, [Sponsor("p1")]) with { BillType = "hres" }, 1);
+        await AddActionRevisionAsync(Action('c', 119, [Sponsor("p1")]) with { BillType = "sjres" }, 1);
+        await AddActionRevisionAsync(Action('d', 119, [Sponsor("p1")]) with { BillType = "s" }, 1);
+        await AddActionRevisionAsync(Action('e', 119, [Sponsor("p1")]) with { BillType = "s" }, 1);
+        await AddStageAsync(1, 'a', "BecameLaw");
+        await AddStageAsync(1, 'b', "Introduced");
+        await AddStageAsync(1, 'c', "PassedBothChambers");
+        await AddStageAsync(1, 'd', "PassedOneChamber");
+
+        await FillAsync(1, 119);
+
+        Assert.Equal(["119|House|2|1|0", "119|Senate|3|2|1"], await FatesAsync(1));
+    }
+
+    /// <summary>A stored stage that the pinned status goes past cannot be trusted, and the official page refuses its stage counts then. The snapshot must count such a bill apart, or the base rate leaves it out of the passed count.</summary>
+    [Fact]
+    public async Task FateCountsCountABillApartWhenItsPinnedStatusGoesPastTheStoredStageOrHasNoStageYet()
+    {
+        await AddReleaseAsync(1, Published);
+        await AddReleaseOfficialsAsync(1, "p1");
+        foreach (var id in "abcd") await AddActionRevisionAsync(Action(id, 119, [Sponsor("p1")]) with { BillType = "hr" }, 1);
+        await AddStageAsync(1, 'a', "Introduced");
+        await AddStageAsync(1, 'b', "PassedOneChamber");
+        await AddStageAsync(1, 'c', "Introduced");
+        await AddStageAsync(1, 'd', "Introduced");
+        await AddStatusAsync(1, 'a', "'PassedHouse'");
+        await AddStatusAsync(1, 'b', "'PassedHouse'");
+        await AddStatusAsync(1, 'c', "NULL");
+
+        await FillAsync(1, 119);
+
+        Assert.Equal(["119|House|4|1|2"], await FatesAsync(1));
+    }
+
+    [Fact]
+    public async Task FateCountsRefuseABillTypeThatNoChamberOwns()
+    {
+        await AddReleaseAsync(1, Published);
+        await AddReleaseOfficialsAsync(1, "p1");
+        await AddActionRevisionAsync(Action('a', 119, [Sponsor("p1")]) with { BillType = "xyz" }, 1);
+        await AddStageAsync(1, 'a', "Introduced");
+
+        var failure = await Assert.ThrowsAsync<PostgresException>(() => FillAsync(1, 119));
+        Assert.Equal(PostgresErrorCodes.NotNullViolation, failure.SqlState);
+    }
+
+    [Fact]
+    public async Task OwnerBackfillAddsTheFateCountsToAReleaseThatLacksThemAndRefusesAChangedSnapshot()
+    {
+        await SeedConvertibleReleaseAsync();
+        var (release, members) = await ReleaseAndMembersAsync(1);
+        await publications.CommitBillCountsAsync(release, members, NoServedDirectory, default);
+        await ExecuteAsync("DELETE FROM release_bill_fate_counts");
+
+        Assert.Equal(BillCountStatus.MissingRows, await publications.VerifyBillCountsAsync(release, members, NoServedDirectory, default));
+        Assert.Equal(ReleaseSnapshotWrite.Added, await publications.CommitBillCountsAsync(release, members, NoServedDirectory, default));
+        Assert.Equal(["119|House|1|0|1"], await FatesAsync(1));
+        Assert.Equal(BillCountStatus.Verified, await publications.VerifyBillCountsAsync(release, members, NoServedDirectory, default));
+
+        await ExecuteAsync("UPDATE release_bill_fate_counts SET unknown_stage = 0");
+        await Assert.ThrowsAsync<BillCountRefusedException>(() => publications.CommitBillCountsAsync(release, members, NoServedDirectory, default));
+        Assert.Equal(["119|House|1|0|0"], await FatesAsync(1));
     }
 
     [Fact]
@@ -461,6 +535,24 @@ public sealed class PostgresReleaseBillCountsTests(PostgresCollection postgres) 
     private Task<string[]> RecordCountsAsync(int release) => ReadAsync($"""
         SELECT official_id || '|' || records || '|' || votes || '|' || bills || '|' || statements || '|' || executive_actions
           FROM release_official_record_counts WHERE release_number = {release} ORDER BY official_id
+        """);
+
+    private Task<string[]> FatesAsync(int release) => ReadAsync($"""
+        SELECT congress || '|' || origin_chamber || '|' || bills || '|' || passed_chamber || '|' || unknown_stage
+          FROM release_bill_fate_counts WHERE release_number = {release} ORDER BY origin_chamber
+        """);
+
+    private Task AddStatusAsync(int release, char id, string status) => ExecuteAsync($"""
+        SET session_replication_role = replica;
+        INSERT INTO release_bill_statuses (release_number, record_id, latest_action_text, latest_action_date, read_at_utc_ticks, status)
+        VALUES ({release}, '{new string(id, 64)}', 'Text.', '2026-03-05', 1, {status});
+        """);
+
+    private Task AddStageAsync(int release, char id, string stage) => ExecuteAsync($"""
+        SET session_replication_role = replica;
+        INSERT INTO published_bill_histories (detail_job_id, source_id, congress, bill_type, bill_number, observed_at_utc_ticks, action_count, furthest_stage)
+        VALUES ('history-{id}', 'congress', 119, 'hr', 1, 1, 0, '{stage}');
+        INSERT INTO release_bill_histories (release_number, record_id, detail_job_id) VALUES ({release}, '{new string(id, 64)}', 'history-{id}');
         """);
 
     private async Task<string[]> ReadAsync(string sql)

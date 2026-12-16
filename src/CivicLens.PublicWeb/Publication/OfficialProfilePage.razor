@@ -6,6 +6,7 @@
     var showStatements = Data.Statements.Length > 0;
     var showBills = Data.Bills.Length > 0;
     var billStages = OfficialPageText.BillStages(Data);
+    var baseRate = OfficialPageText.BillBaseRate(Data);
     var billsOpen = OfficialPageText.BillsCongressOpen(Data);
     var showIssues = Data.Issues.Length > 0 && Data.IssuesCongress is not null;
     var showJump = showVotes || showStatements || showBills || showIssues;
@@ -58,6 +59,13 @@
                                             <div><dt>@PublishedWording.Count(bills)</dt><dd>@BillFateWords.Of(stage)</dd></div>
                                         }
                                     </dl>
+                                }
+                                @if (baseRate is not null)
+                                {
+                                    <p class="official-stage-note">@baseRate</p>
+                                }
+                                @if (billStages.Length > 0 || baseRate is not null)
+                                {
                                     @if (billsOpen)
                                     {
                                         <p class="official-stage-note">@BillFateWords.OpenCongress</p>

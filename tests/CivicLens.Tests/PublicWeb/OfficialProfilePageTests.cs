@@ -674,6 +674,34 @@ public sealed class OfficialProfilePageTests
         Assert.Null(page.QuerySelector(".official-stages"));
     }
 
+    private const string BaseRateSentence = "Of the 1,200 bills and resolutions on this site from the 119th Congress that began in the House, 90 passed a chamber. " +
+        "This site tracks only some bills, so this is not the rate for all of Congress.";
+
+    [Fact]
+    public async Task TheBaseRateNamesTheCountsTheCongressAndTheChamberAndSaysThatItIsNotTheRateForAllOfCongress()
+    {
+        var page = await RenderAsync<OfficialProfilePage>(Member() with { BillStages = Stages(30, 9, 3, 1), BillBaseRate = new(PublishedChamber.House, 1200, 90, 0) });
+
+        var figure = page.QuerySelectorAll(".official-figs > li")[2];
+        Assert.Single(figure.QuerySelectorAll(".official-stage-note"), note => note.TextContent == BaseRateSentence);
+        Assert.Single(figure.QuerySelectorAll(".official-stage-note"), note => note.TextContent == BillFateWords.OpenCongress);
+        Assert.DoesNotContain("%", figure.TextContent);
+    }
+
+    /// <summary>A release with no snapshot, a snapshot with no bills, and a snapshot with a bill of unknown stage all leave the page without the sentence, because a partial rate would mislead.</summary>
+    [Theory]
+    [InlineData(false, 0, 0)]
+    [InlineData(true, 0, 0)]
+    [InlineData(true, 1200, 1)]
+    public async Task AnAbsentEmptyOrPartlyUnknownSnapshotShowsNoBaseRate(bool present, int bills, int unknown)
+    {
+        var rate = present ? new OfficialBillBaseRateData(PublishedChamber.House, bills, 0, unknown) : null;
+
+        var page = await RenderAsync<OfficialProfilePage>(Member() with { BillStages = Stages(30, 9, 3, 1), BillBaseRate = rate });
+
+        Assert.DoesNotContain("on this site from the", page.QuerySelector(".official-figs")!.TextContent);
+    }
+
     [Fact]
     public async Task TheCurrentCongressAddsTheQualifierOnceBesideTheStageCountsAndAPriorCongressDoesNot()
     {

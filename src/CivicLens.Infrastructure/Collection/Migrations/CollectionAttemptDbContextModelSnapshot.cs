@@ -6039,6 +6039,43 @@ namespace CivicLens.Infrastructure.Collection.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CivicLens.Infrastructure.Publication.Persistence.ReleaseBillFateCountRow", b =>
+                {
+                    b.Property<int>("ReleaseNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("release_number");
+
+                    b.Property<int>("Congress")
+                        .HasColumnType("integer")
+                        .HasColumnName("congress");
+
+                    b.Property<string>("OriginChamber")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("origin_chamber");
+
+                    b.Property<int>("Bills")
+                        .HasColumnType("integer")
+                        .HasColumnName("bills");
+
+                    b.Property<int>("PassedChamber")
+                        .HasColumnType("integer")
+                        .HasColumnName("passed_chamber");
+
+                    b.Property<int>("UnknownStage")
+                        .HasColumnType("integer")
+                        .HasColumnName("unknown_stage");
+
+                    b.HasKey("ReleaseNumber", "Congress", "OriginChamber");
+
+                    b.ToTable("release_bill_fate_counts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_release_bill_fate_counts_counts", "passed_chamber >= 0 AND unknown_stage >= 0 AND passed_chamber + unknown_stage <= bills");
+
+                            t.HasCheckConstraint("ck_release_bill_fate_counts_origin_chamber", "origin_chamber IN ('House', 'Senate')");
+                        });
+                });
+
             modelBuilder.Entity("CivicLens.Infrastructure.Publication.Persistence.ReleaseBillHistoryRow", b =>
                 {
                     b.Property<int>("ReleaseNumber")
@@ -11264,6 +11301,16 @@ namespace CivicLens.Infrastructure.Collection.Migrations
                         .HasForeignKey("ReleaseNumber")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("CivicLens.Infrastructure.Publication.Persistence.ReleaseBillFateCountRow", b =>
+                {
+                    b.HasOne("CivicLens.Infrastructure.Publication.Persistence.ReleaseBillCountRow", null)
+                        .WithMany()
+                        .HasForeignKey("ReleaseNumber", "Congress")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_release_bill_fate_counts_header");
                 });
 
             modelBuilder.Entity("CivicLens.Infrastructure.Publication.Persistence.ReleaseBillHistoryRow", b =>

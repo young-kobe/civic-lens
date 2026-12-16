@@ -26,6 +26,8 @@ public sealed record OfficialPageData(
     public bool BillCountsAbsent { get; init; }
     /// <summary>The sponsored bills of <c>BillsCongress</c> grouped by furthest stage, read from the same snapshot as the bill rows. <see cref="OfficialPageText.BillStages"/> decides whether the page shows them.</summary>
     public OfficialBillStageData[] BillStages { get; init; } = [];
+    /// <summary>The bills of <c>BillsCongress</c> that began in the chamber of the official, from the release snapshot, or null when the release holds none. <see cref="OfficialPageText.BillBaseRate"/> decides whether the page shows it.</summary>
+    public OfficialBillBaseRateData? BillBaseRate { get; init; }
     public int? IssuesCongress { get; init; }
     public OfficialIssueData[] Issues { get; init; } = [];
     /// <summary>The latest roll calls of the official in the Congress of the figures, oldest first, for the vote strip.</summary>
