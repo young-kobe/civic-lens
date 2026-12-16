@@ -8,7 +8,7 @@ namespace CivicLens.PublicApi.Officials;
 
 /// <summary>
 /// The reads that only the official page needs, each inside the caller's snapshot: the vote strip, the statements that a reviewer linked to a vote,
-/// the sponsored bills with their introduced dates and furthest stages, the stage counts of those bills, and the newest executive actions of each document type.
+/// the sponsored bills with their introduced dates and furthest stages, the stage counts of those bills, the base rate snapshot, and the newest executive actions of each document type.
 /// The strip reads <c>member_votes.breaks_party</c>, the one owner of the party-break rule that <c>official_vote_parties</c> counts for <c>official_party_lines</c>, so the strip and the figures count the same votes.
 /// </summary>
 internal static class OfficialPageQueries
@@ -93,6 +93,10 @@ internal static class OfficialPageQueries
          GROUP BY b.furthest_stage, b.bill_type, t.latest_action_text
         """;
 
+    private const string BillBaseRateSql = """
+        SELECT bills, passed_chamber, unknown_stage FROM public_api.release_bill_fate_counts WHERE congress = @congress AND origin_chamber = @chamber
+        """;
+
     private const string ExecutiveSql = """
         SELECT k.kind, e.record_id, e.headline, e.signed_on
           FROM unnest(@kinds) AS k(kind)
@@ -173,21 +177,33 @@ internal static class OfficialPageQueries
     }
 
     /// <summary>Reads how many bills the official sponsored in the Congress at each furthest stage. A bill with no stored stage, or with a status that goes past its stored stage,
-    /// counts at a null stage, so the page can refuse every count.</summary>
+    /// counts at a null stage, so the page can refuse every count. It returns one row for each stage.</summary>
     public static async Task<OfficialBillStageData[]> ReadBillStagesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string officialId, int congress,
         CancellationToken cancellationToken)
     {
         await using var command = new NpgsqlCommand(BillStagesSql, connection, transaction);
         command.Parameters.AddWithValue("id", officialId);
         command.Parameters.AddWithValue("congress", congress);
-        var stages = new List<OfficialBillStageData>();
+        var rows = new List<OfficialBillStageData>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
         {
-            var latest = ViewColumns.Text(reader, 2) is { } action ? BillStatusMeaning.StageOf(action, reader.GetString(1)) : BillStatusStage.Other;
-            stages.Add(new(BillFateWords.ConsistentStage(ViewColumns.NullableEnum<BillFurthestStage>(reader, 0), latest), reader.GetInt32(3)));
+            var latest = BillFateWords.LatestStage(ViewColumns.Text(reader, 2), reader.GetString(1));
+            var stage = BillFateWords.ConsistentStage(ViewColumns.NullableEnum<BillFurthestStage>(reader, 0), latest);
+            rows.Add(new(stage, reader.GetInt32(3)));
         }
-        return [.. stages];
+        return [.. rows.GroupBy(row => row.Stage, (stage, group) => new OfficialBillStageData(stage, group.Sum(row => row.Bills)))];
+    }
+
+    /// <summary>Reads the base rate snapshot of the Congress and the chamber of origin in the active release. Null means that the release holds no snapshot for them.</summary>
+    public static async Task<OfficialBillBaseRateData?> ReadBillBaseRateAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, int congress, PublishedChamber chamber,
+        CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(BillBaseRateSql, connection, transaction);
+        command.Parameters.AddWithValue("congress", congress);
+        command.Parameters.AddWithValue("chamber", chamber.ToString());
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        return await reader.ReadAsync(cancellationToken) ? new(chamber, reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2)) : null;
     }
 
     internal static OfficialBillData ReadBill(NpgsqlDataReader reader) => new(reader.GetString(0), reader.GetString(1), ViewColumns.Text(reader, 2), reader.GetString(3),

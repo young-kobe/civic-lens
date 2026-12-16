@@ -71,4 +71,22 @@ public sealed class BillFateWordsTests
     {
         Assert.Equal(expected, BillFateWords.ConsistentStage(furthest, latest));
     }
+
+    /// <summary>The base rate counts a bill as passed when its stage is past one chamber. The numerator and the stage rule must agree, so a later stage never drops out of it.</summary>
+    [Theory]
+    [InlineData(BillFurthestStage.Introduced, false)]
+    [InlineData(BillFurthestStage.PassedOneChamber, true)]
+    [InlineData(BillFurthestStage.PassedBothChambers, true)]
+    [InlineData(BillFurthestStage.BecameLaw, true)]
+    public void AStagePastOneChamberCountsAsPassedAChamber(BillFurthestStage stage, bool expected)
+    {
+        Assert.Equal(expected, BillFateWords.PassedChamber(stage));
+    }
+
+    [Fact]
+    public void AMissingLatestActionRanksAsOtherAndAnActionReadsItsOwnStage()
+    {
+        Assert.Equal(BillStatusStage.Other, BillFateWords.LatestStage(null, "hr"));
+        Assert.Equal(BillStatusMeaning.StageOf("Became Public Law No: 119-5.", "hr"), BillFateWords.LatestStage("Became Public Law No: 119-5.", "hr"));
+    }
 }

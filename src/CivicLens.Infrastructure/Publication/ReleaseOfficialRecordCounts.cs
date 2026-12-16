@@ -51,15 +51,10 @@ internal static class ReleaseOfficialRecordCounts
 
     private const string Columns = "official_id, records, votes, bills, statements, executive_actions";
 
-    private const string ExpectedCtes = $$"""
-        WITH selected AS MATERIALIZED ({{ReleaseBillCounts.SelectedBody}}),
-             expected_release_eligible_bills AS MATERIALIZED ({{ReleaseBillCounts.EligibleBillsBody}})
-        """;
-
     private const string ExpectedSql = $$"""
         DROP TABLE IF EXISTS pg_temp.expected_release_official_record_counts;
         CREATE TEMP TABLE expected_release_official_record_counts ON COMMIT DROP AS
-        {{ExpectedCtes}}
+        {{ReleaseBillCounts.EligibleBillsCtes}}
         {{ExpectedBody}};
         """;
 
@@ -82,7 +77,7 @@ internal static class ReleaseOfficialRecordCounts
     private const string VerifySql = $"""SELECT {ExactMatchPredicate} AS "Value" """;
 
     private const string VerifyReadOnlySql = $$"""
-        {{ExpectedCtes}},
+        {{ReleaseBillCounts.EligibleBillsCtes}},
              expected_release_official_record_counts AS MATERIALIZED ({{ExpectedBody}})
         SELECT {{ExactMatchPredicate}} AS "Matches",
                EXISTS (SELECT 1 FROM release_official_record_counts WHERE release_number = {0}) AS "HasRows"

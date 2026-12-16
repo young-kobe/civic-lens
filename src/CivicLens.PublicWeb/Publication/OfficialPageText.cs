@@ -69,6 +69,15 @@ public static class OfficialPageText
         return [.. Enum.GetValues<BillFurthestStage>().Select(stage => (stage, data.BillStages.Where(count => count.Stage == stage).Sum(count => count.Bills)))];
     }
 
+    /// <summary>The base rate sentence: how many of the bills on this site from the Congress of the page began in the chamber of the official, and how many of those passed a chamber.
+    /// It is null when the release holds no snapshot for them, when no such bill exists, or when the stage of any such bill is not known, so the page then shows nothing.
+    /// It never names the official, so it is never a rate for the official.</summary>
+    public static string? BillBaseRate(OfficialPageData data) =>
+        data.BillsCongress is { } congress && data.BillBaseRate is { Bills: > 0, UnknownStage: 0 } rate
+            ? $"Of the {PublishedWording.Count(rate.Bills)} bills and resolutions on this site from the {CongressCalendar.Ordinal(congress)} Congress that began in the {rate.OriginChamber}, " +
+              $"{PublishedWording.Count(rate.PassedChamber)} passed a chamber. This site tracks only some bills, so this is not the rate for all of Congress."
+            : null;
+
     /// <summary>True when the bills of the page belong to the Congress of the release day or a later one, so their stage can still change.
     /// A page with no release day counts as open, so it never implies that a stage is final.</summary>
     public static bool BillsCongressOpen(OfficialPageData data) =>
@@ -77,8 +86,7 @@ public static class OfficialPageText
     /// <summary>The fate line of a bill row on the official page, from <see cref="BillFateWords.Row"/>, with the open Congress qualifier when <paramref name="congressOpen"/> is true. Null when the row shows no fate.</summary>
     public static string? BillFate(OfficialBillData bill, bool congressOpen)
     {
-        var latest = bill.LatestAction is { } action ? BillStatusMeaning.StageOf(action, bill.BillType) : BillStatusStage.Other;
-        if (BillFateWords.Row(bill.FurthestStage, latest) is not { } fate) return null;
+        if (BillFateWords.Row(bill.FurthestStage, BillFateWords.LatestStage(bill.LatestAction, bill.BillType)) is not { } fate) return null;
         return congressOpen ? $"{fate} {BillFateWords.OpenCongress}" : fate;
     }
 

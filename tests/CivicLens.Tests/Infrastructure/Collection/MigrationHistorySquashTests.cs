@@ -24,7 +24,8 @@ public sealed class MigrationHistorySquashTests(PostgresCollection postgres) : I
         "20261203022049_WithdrawalTombstones",
         "20261203025325_ReleaseOfficialCoverage",
         "20261214221650_BillHistoryFurthestStage",
-        "20261216170000_BillFurthestStageView"
+        "20261216170000_BillFurthestStageView",
+        "20261216182910_ReleaseBillFateCounts"
     ];
     private string? connectionString;
 
@@ -71,7 +72,7 @@ public sealed class MigrationHistorySquashTests(PostgresCollection postgres) : I
             await PostgresCollectionAttemptStore.FromConnectionString(empty).MigrateAsync();
 
             Assert.Equal(CurrentIds, await ReadHistoryAsync(empty));
-            Assert.Equal(["78"], await QueryAsync("SELECT count(*)::text FROM pg_views WHERE schemaname = 'public_api'", empty));
+            Assert.Equal(["79"], await QueryAsync("SELECT count(*)::text FROM pg_views WHERE schemaname = 'public_api'", empty));
         }
         finally
         {

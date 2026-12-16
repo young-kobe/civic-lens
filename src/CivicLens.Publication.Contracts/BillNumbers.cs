@@ -28,4 +28,7 @@ public static class BillNumbers
 
     /// <summary>The chamber where a bill of this type is introduced. A type outside the table throws, so no unknown type reads as a chamber.</summary>
     public static PublishedChamber ChamberOf(string billType) => Types[billType.ToLowerInvariant()].Chamber;
+
+    /// <summary>The lower case bill types that start in the chamber. A snapshot query reads this list, so the chamber rule keeps one owner.</summary>
+    public static string[] TypesStartingIn(PublishedChamber chamber) => [.. Types.Where(type => type.Value.Chamber == chamber).Select(type => type.Key)];
 }

@@ -9,7 +9,7 @@ using Npgsql;
 namespace CivicLens.Tests.Fixtures;
 
 /// <summary>Stores the bill count snapshot of a release through the production writer <c>ReleaseBillCounts.FillAsync</c>, as a publish commit does.
-/// The snapshot includes the official record counts of <c>ReleaseOfficialRecordCounts</c>.</summary>
+/// The snapshot includes the official record counts of <c>ReleaseOfficialRecordCounts</c> and the bill fate counts of <c>ReleaseBillFateCounts</c>.</summary>
 public static class StoredBillCounts
 {
     /// <param name="onlyStoredRevisions">Skips a record state that has no stored revision, such as the placeholder vote of the ZIP seed. The writer refuses such a state.</param>
@@ -24,12 +24,20 @@ public static class StoredBillCounts
 
     /// <summary>Writes the official record counts of a release again through the production writer <c>ReleaseOfficialRecordCounts.FillAsync</c>.
     /// A test that seeds rows after an earlier write calls it before a read, as a new publish would write the counts of the seeded rows.</summary>
-    public static async Task RefreshRecordCountsAsync(string database, int release)
+    public static Task RefreshRecordCountsAsync(string database, int release) =>
+        RefreshAsync(database, release, "DELETE FROM release_official_record_counts WHERE release_number = {0}", "ReleaseOfficialRecordCounts");
+
+    /// <summary>Writes the bill fate counts of a release again through the production writer <c>ReleaseBillFateCounts.FillAsync</c>.
+    /// A test that seeds bill histories after the first write calls it before a read.</summary>
+    public static Task RefreshFateCountsAsync(string database, int release) =>
+        RefreshAsync(database, release, "DELETE FROM release_bill_fate_counts WHERE release_number = {0}", "ReleaseBillFateCounts");
+
+    private static async Task RefreshAsync(string database, int release, string deleteSql, string writer)
     {
         await using var db = new CollectionAttemptDbContext(new DbContextOptionsBuilder<CollectionAttemptDbContext>().UseNpgsql(database).Options);
         await using var transaction = await db.Database.BeginTransactionAsync();
-        await db.Database.ExecuteSqlRawAsync("DELETE FROM release_official_record_counts WHERE release_number = {0}", release);
-        var type = typeof(PostgresPublicationStore).Assembly.GetType("CivicLens.Infrastructure.Publication.ReleaseOfficialRecordCounts", throwOnError: true)!;
+        await db.Database.ExecuteSqlRawAsync(deleteSql, release);
+        var type = typeof(PostgresPublicationStore).Assembly.GetType("CivicLens.Infrastructure.Publication." + writer, throwOnError: true)!;
         var method = type.GetMethod("FillAsync", BindingFlags.Public | BindingFlags.Static)!;
         await (Task)method.Invoke(null, [db, release, CancellationToken.None])!;
         await transaction.CommitAsync();
