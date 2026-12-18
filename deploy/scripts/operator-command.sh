@@ -7,6 +7,7 @@ export HOME=/root PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/
 lock_file=/run/civic-lens-ops.lock
 repository=/opt/civic-lens
 compose=$repository/deploy/scripts/compose.sh
+image_tag_file=/srv/civic-lens/env/compose.env
 git_root=(git -c "safe.directory=$repository" -C "$repository")
 
 refuse() {
@@ -32,6 +33,18 @@ deploy() {
   "$repository/deploy/scripts/update.sh" "$1"
   cd "$repository"
   deploy/scripts/check-live.sh
+}
+
+# A deploy that fails after its migration leaves the old image tag, and an old worker must not run on the new schema.
+start_worker() {
+  local tag checkout
+  tag=$(sed -n 's/^CIVIC_LENS_IMAGE_TAG=//p' "$image_tag_file")
+  checkout=$("${git_root[@]}" rev-parse HEAD)
+  if [[ $tag != "$checkout" ]]; then
+    echo "The images are tagged $tag, but the checkout is at $checkout. Ask the owner." >&2
+    exit 1
+  fi
+  "$compose" up --detach worker
 }
 
 publish() {
@@ -67,9 +80,11 @@ case "$*" in
   # usage: worker stop
   "worker stop") "$compose" stop worker ;;
   # usage: worker start
-  "worker start") "$compose" up --detach worker ;;
+  "worker start") start_worker ;;
   # usage: backup
   backup) systemctl start civic-lens-backup.service ;;
+  # usage: check live
+  "check live") cd "$repository"; deploy/scripts/check-live.sh ;;
   # usage: analyses redraft --stale [actions|votes|statements|document-changes|briefs]
   "analyses redraft --stale"|"analyses redraft --stale actions"|"analyses redraft --stale votes"|"analyses redraft --stale statements"|"analyses redraft --stale document-changes"|"analyses redraft --stale briefs")
     "$compose" run --rm cli analyses redraft --stale "${@:4}"
@@ -151,6 +166,8 @@ case "$*" in
     ;;
   # usage: releases entries verify
   "releases entries verify") "$compose" run --rm cli releases entries verify ;;
+  # usage: releases columns backfill
+  "releases columns backfill") "$compose" run --rm cli releases columns backfill ;;
   # usage: releases counts backfill <count> [cursor]
   "releases counts backfill "*)
     [[ $# -eq 4 || $# -eq 5 ]] || refuse
