@@ -61,6 +61,60 @@ public sealed class OperatorCommandTests
     }
 
     [Theory]
+    [InlineData("backfill", "100", null)]
+    [InlineData("backfill", "100", "opaque-cursor; $(touch cursor-executed)")]
+    [InlineData("verify", "100", null)]
+    [InlineData("verify", "100", "opaque-cursor; $(touch cursor-executed)")]
+    public async Task TheBillCountCommandsForwardTheBoundedCountAndOptionalCursor(string verb, string count, string? cursor)
+    {
+        var arguments = cursor is null ? new[] { "releases", "counts", verb, count } : ["releases", "counts", verb, count, cursor];
+
+        var result = await RunAsync(arguments, 0);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.False(result.CursorExecuted);
+        Assert.Equal(new[] { "run", "--rm", "cli" }.Concat(arguments), result.ComposeArguments);
+    }
+
+    [Theory]
+    [InlineData("releases", "counts", "backfill")]
+    [InlineData("releases", "counts", "backfill", "0")]
+    [InlineData("releases", "counts", "verify", "10000")]
+    [InlineData("releases", "counts", "verify", "1", "cursor", "extra")]
+    [InlineData("releases", "counts", "verify 1", "2")]
+    public async Task InvalidBillCountArgumentsNeverInvokeCompose(params string[] arguments)
+    {
+        var result = await RunAsync(arguments, 0);
+
+        Assert.Equal(2, result.ExitCode);
+        Assert.Empty(result.ComposeArguments);
+    }
+
+    // Backfills run with the worker stopped; these commands must never stop or start another service.
+    [Theory]
+    [InlineData("stop", new[] { "stop", "worker" })]
+    [InlineData("start", new[] { "up", "--detach", "worker" })]
+    public async Task TheWorkerCommandsChangeOnlyTheWorkerService(string verb, string[] composeArguments)
+    {
+        var result = await RunAsync(["worker", verb], 0);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal(composeArguments, result.ComposeArguments);
+    }
+
+    [Theory]
+    [InlineData("worker", "stop", "review")]
+    [InlineData("worker", "start", "--build")]
+    [InlineData("backup", "now")]
+    public async Task ExtraWorkerAndBackupArgumentsAreRefused(params string[] arguments)
+    {
+        var result = await RunAsync(arguments, 0);
+
+        Assert.Equal(2, result.ExitCode);
+        Assert.Empty(result.ComposeArguments);
+    }
+
+    [Theory]
     [InlineData("votes", "text", "backfill")]
     [InlineData("votes", "text", "backfill", "0")]
     [InlineData("votes", "text", "backfill", "1", "a", "extra")]

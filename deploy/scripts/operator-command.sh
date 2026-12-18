@@ -64,6 +64,12 @@ case "$*" in
   "db migrate") "$compose" run --rm cli db migrate ;;
   # usage: worker health
   "worker health") "$compose" run --rm cli worker health ;;
+  # usage: worker stop
+  "worker stop") "$compose" stop worker ;;
+  # usage: worker start
+  "worker start") "$compose" up --detach worker ;;
+  # usage: backup
+  backup) systemctl start civic-lens-backup.service ;;
   # usage: analyses redraft --stale [actions|votes|statements|document-changes|briefs]
   "analyses redraft --stale"|"analyses redraft --stale actions"|"analyses redraft --stale votes"|"analyses redraft --stale statements"|"analyses redraft --stale document-changes"|"analyses redraft --stale briefs")
     "$compose" run --rm cli analyses redraft --stale "${@:4}"
@@ -145,6 +151,20 @@ case "$*" in
     ;;
   # usage: releases entries verify
   "releases entries verify") "$compose" run --rm cli releases entries verify ;;
+  # usage: releases counts backfill <count> [cursor]
+  "releases counts backfill "*)
+    [[ $# -eq 4 || $# -eq 5 ]] || refuse
+    [[ $1 == releases && $2 == counts && $3 == backfill ]] || refuse
+    number "$4"
+    "$compose" run --rm cli releases counts backfill "$4" "${@:5}"
+    ;;
+  # usage: releases counts verify <count> [cursor]
+  "releases counts verify "*)
+    [[ $# -eq 4 || $# -eq 5 ]] || refuse
+    [[ $1 == releases && $2 == counts && $3 == verify ]] || refuse
+    number "$4"
+    "$compose" run --rm cli releases counts verify "$4" "${@:5}"
+    ;;
   # usage: releases tallies verify <count> [cursor]
   "releases tallies verify "*)
     [[ $# -eq 4 || $# -eq 5 ]] || refuse
