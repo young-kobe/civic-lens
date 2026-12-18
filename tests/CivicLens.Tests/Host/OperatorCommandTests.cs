@@ -61,6 +61,84 @@ public sealed class OperatorCommandTests
     }
 
     [Theory]
+    [InlineData("backfill", "100", null)]
+    [InlineData("backfill", "100", "opaque-cursor; $(touch cursor-executed)")]
+    [InlineData("verify", "100", null)]
+    [InlineData("verify", "100", "opaque-cursor; $(touch cursor-executed)")]
+    public async Task TheBillCountCommandsForwardTheBoundedCountAndOptionalCursor(string verb, string count, string? cursor)
+    {
+        var arguments = cursor is null ? new[] { "releases", "counts", verb, count } : ["releases", "counts", verb, count, cursor];
+
+        var result = await RunAsync(arguments, 0);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.False(result.CursorExecuted);
+        Assert.Equal(new[] { "run", "--rm", "cli" }.Concat(arguments), result.ComposeArguments);
+    }
+
+    [Theory]
+    [InlineData("releases", "counts", "backfill")]
+    [InlineData("releases", "counts", "backfill", "0")]
+    [InlineData("releases", "counts", "verify", "10000")]
+    [InlineData("releases", "counts", "verify", "1", "cursor", "extra")]
+    [InlineData("releases", "counts", "verify 1", "2")]
+    public async Task InvalidBillCountArgumentsNeverInvokeCompose(params string[] arguments)
+    {
+        var result = await RunAsync(arguments, 0);
+
+        Assert.Equal(2, result.ExitCode);
+        Assert.Empty(result.ComposeArguments);
+    }
+
+    // Backfills run with the worker stopped; these commands must never stop or start another service.
+    [Theory]
+    [InlineData("stop", new[] { "stop", "worker" })]
+    [InlineData("start", new[] { "up", "--detach", "worker" })]
+    public async Task TheWorkerCommandsChangeOnlyTheWorkerService(string verb, string[] composeArguments)
+    {
+        var result = await RunAsync(["worker", verb], 0, imagesMatchCheckout: true);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal(composeArguments, result.ComposeArguments);
+    }
+
+    // A deploy that fails after its migration leaves the old image tag; an old worker would publish against the new schema.
+    [Fact]
+    public async Task TheWorkerDoesNotStartOnImagesOfAnotherCommit()
+    {
+        var result = await RunAsync(["worker", "start"], 0, imagesMatchCheckout: false);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Empty(result.ComposeArguments);
+    }
+
+    [Theory]
+    [InlineData(new[] { "releases", "columns", "backfill" }, new[] { "run", "--rm", "cli", "releases", "columns", "backfill" })]
+    [InlineData(new[] { "check", "live" }, new[] { "check-live" })]
+    public async Task TheFixedCommandsRunTheirOwnScript(string[] arguments, string[] forwarded)
+    {
+        var result = await RunAsync(arguments, 0);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal(forwarded, result.ComposeArguments);
+    }
+
+    [Theory]
+    [InlineData("worker", "stop", "review")]
+    [InlineData("worker", "start", "--build")]
+    [InlineData("backup", "now")]
+    [InlineData("backup", "status", "now")]
+    [InlineData("check", "live", "now")]
+    [InlineData("releases", "columns", "backfill", "1")]
+    public async Task ExtraWorkerAndBackupArgumentsAreRefused(params string[] arguments)
+    {
+        var result = await RunAsync(arguments, 0);
+
+        Assert.Equal(2, result.ExitCode);
+        Assert.Empty(result.ComposeArguments);
+    }
+
+    [Theory]
     [InlineData("votes", "text", "backfill")]
     [InlineData("votes", "text", "backfill", "0")]
     [InlineData("votes", "text", "backfill", "1", "a", "extra")]
@@ -121,7 +199,7 @@ public sealed class OperatorCommandTests
         Assert.False(result.CursorExecuted);
     }
 
-    private static async Task<CommandResult> RunAsync(string[] arguments, int exitCode)
+    private static async Task<CommandResult> RunAsync(string[] arguments, int exitCode, bool? imagesMatchCheckout = null)
     {
         var folder = Directory.CreateTempSubdirectory("operator-command-").FullName;
         try
@@ -129,8 +207,10 @@ public sealed class OperatorCommandTests
             var script = await File.ReadAllTextAsync(Path.Combine(RepositoryRoot.FullName, "deploy", "scripts", "operator-command.sh"));
             Assert.Contains("lock_file=/run/civic-lens-ops.lock", script, StringComparison.Ordinal);
             Assert.Contains("repository=/opt/civic-lens", script, StringComparison.Ordinal);
+            Assert.Contains("image_tag_file=/srv/civic-lens/env/compose.env", script, StringComparison.Ordinal);
             script = script.Replace("lock_file=/run/civic-lens-ops.lock", "lock_file=" + Quote(Path.Combine(folder, "ops.lock")), StringComparison.Ordinal)
-                .Replace("repository=/opt/civic-lens", "repository=" + Quote(folder), StringComparison.Ordinal);
+                .Replace("repository=/opt/civic-lens", "repository=" + Quote(folder), StringComparison.Ordinal)
+                .Replace("image_tag_file=/srv/civic-lens/env/compose.env", "image_tag_file=" + Quote(Path.Combine(folder, "compose.env")), StringComparison.Ordinal);
             var wrapper = Path.Combine(folder, "operator-command.sh");
             await File.WriteAllTextAsync(wrapper, script);
             var compose = Path.Combine(folder, "deploy", "scripts", "compose.sh");
@@ -141,6 +221,17 @@ public sealed class OperatorCommandTests
                 exit "$CIVIC_LENS_TEST_EXIT"
                 """);
             if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(compose, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            var checkLive = Path.Combine(folder, "deploy", "scripts", "check-live.sh");
+            await File.WriteAllTextAsync(checkLive, """
+                #!/usr/bin/env bash
+                printf '%s\0' check-live > "$CIVIC_LENS_TEST_ARGS"
+                """);
+            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(checkLive, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            if (imagesMatchCheckout is { } matches)
+            {
+                var checkout = await CommitCheckoutAsync(folder);
+                await File.WriteAllTextAsync(Path.Combine(folder, "compose.env"), "CIVIC_LENS_IMAGE_TAG=" + (matches ? checkout : new string('0', 40)) + "\n");
+            }
             var captured = Path.Combine(folder, "arguments");
             var start = new ProcessStartInfo("bash") { WorkingDirectory = folder, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
             start.ArgumentList.Add(wrapper);
@@ -165,6 +256,20 @@ public sealed class OperatorCommandTests
             return new(process.ExitCode, forwarded, File.Exists(Path.Combine(folder, "cursor-executed")));
         }
         finally { Directory.Delete(folder, recursive: true); }
+    }
+
+    // commit-tree makes the checkout commit without running any commit hook of the machine.
+    private static async Task<string> CommitCheckoutAsync(string folder)
+    {
+        var start = new ProcessStartInfo("bash") { WorkingDirectory = folder, UseShellExecute = false, RedirectStandardOutput = true };
+        start.ArgumentList.Add("-c");
+        start.ArgumentList.Add("set -e; git init -q; commit=$(git commit-tree \"$(git mktree </dev/null)\" -m checkout); git update-ref HEAD \"$commit\"; echo \"$commit\"");
+        foreach (var name in new[] { "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL" }) start.Environment[name] = "test";
+        using var process = Process.Start(start)!;
+        var commit = (await process.StandardOutput.ReadToEndAsync()).Trim();
+        await process.WaitForExitAsync();
+        Assert.Equal(0, process.ExitCode);
+        return commit;
     }
 
     private static string Quote(string value) => "'" + value.Replace("'", "'\"'\"'", StringComparison.Ordinal) + "'";

@@ -7,6 +7,8 @@ export HOME=/root PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/
 lock_file=/run/civic-lens-ops.lock
 repository=/opt/civic-lens
 compose=$repository/deploy/scripts/compose.sh
+# The same file as $CIVIC_LENS_ROOT/env/compose.env in common.sh; sudo resets the environment, so the root is the default /srv/civic-lens.
+image_tag_file=/srv/civic-lens/env/compose.env
 git_root=(git -c "safe.directory=$repository" -C "$repository")
 
 refuse() {
@@ -34,6 +36,18 @@ deploy() {
   deploy/scripts/check-live.sh
 }
 
+# A deploy that fails after its migration leaves the old image tag, and an old worker must not run on the new schema.
+start_worker() {
+  local tag checkout
+  tag=$(sed -n 's/^CIVIC_LENS_IMAGE_TAG=//p' "$image_tag_file") || exit 1
+  checkout=$("${git_root[@]}" rev-parse HEAD)
+  if [[ $tag != "$checkout" ]]; then
+    echo "The images are tagged $tag, but the checkout is at $checkout. Ask the owner." >&2
+    exit 1
+  fi
+  "$compose" up --detach worker
+}
+
 publish() {
   [[ ${1:-} =~ ^[A-Za-z0-9._-]{1,128}$ ]] || refuse
   local key=$1 option
@@ -44,7 +58,7 @@ publish() {
   "$compose" run --rm cli releases publish "$key" "$@"
 }
 
-if [[ $* != status && $* != "worker health" && $* != "release sizes" ]]; then
+if [[ $* != status && $* != "worker health" && $* != "release sizes" && $* != "backup status" ]]; then
   [[ -e $lock_file ]] || install -m 600 /dev/null "$lock_file"
   exec 9>"$lock_file"
   if ! flock --nonblock 9; then
@@ -64,6 +78,19 @@ case "$*" in
   "db migrate") "$compose" run --rm cli db migrate ;;
   # usage: worker health
   "worker health") "$compose" run --rm cli worker health ;;
+  # usage: worker stop
+  "worker stop") "$compose" stop worker ;;
+  # usage: worker start
+  "worker start") start_worker ;;
+  # usage: backup
+  backup) systemctl start civic-lens-backup.service ;;
+  # usage: backup status
+  "backup status")
+    systemctl show civic-lens-backup.service -p ActiveState -p Result -p ExecMainExitTimestamp
+    echo "LastSuccess=$(cat /srv/civic-lens/backup/last-success)"
+    ;;
+  # usage: check live
+  "check live") cd "$repository"; deploy/scripts/check-live.sh ;;
   # usage: analyses redraft --stale [actions|votes|statements|document-changes|briefs]
   "analyses redraft --stale"|"analyses redraft --stale actions"|"analyses redraft --stale votes"|"analyses redraft --stale statements"|"analyses redraft --stale document-changes"|"analyses redraft --stale briefs")
     "$compose" run --rm cli analyses redraft --stale "${@:4}"
@@ -145,6 +172,22 @@ case "$*" in
     ;;
   # usage: releases entries verify
   "releases entries verify") "$compose" run --rm cli releases entries verify ;;
+  # usage: releases columns backfill
+  "releases columns backfill") "$compose" run --rm cli releases columns backfill ;;
+  # usage: releases counts backfill <count> [cursor]
+  "releases counts backfill "*)
+    [[ $# -eq 4 || $# -eq 5 ]] || refuse
+    [[ $1 == releases && $2 == counts && $3 == backfill ]] || refuse
+    number "$4"
+    "$compose" run --rm cli releases counts backfill "$4" "${@:5}"
+    ;;
+  # usage: releases counts verify <count> [cursor]
+  "releases counts verify "*)
+    [[ $# -eq 4 || $# -eq 5 ]] || refuse
+    [[ $1 == releases && $2 == counts && $3 == verify ]] || refuse
+    number "$4"
+    "$compose" run --rm cli releases counts verify "$4" "${@:5}"
+    ;;
   # usage: releases tallies verify <count> [cursor]
   "releases tallies verify "*)
     [[ $# -eq 4 || $# -eq 5 ]] || refuse
