@@ -127,6 +127,7 @@ public sealed class OperatorCommandTests
     [InlineData("worker", "stop", "review")]
     [InlineData("worker", "start", "--build")]
     [InlineData("backup", "now")]
+    [InlineData("backup", "status", "now")]
     [InlineData("check", "live", "now")]
     [InlineData("releases", "columns", "backfill", "1")]
     public async Task ExtraWorkerAndBackupArgumentsAreRefused(params string[] arguments)

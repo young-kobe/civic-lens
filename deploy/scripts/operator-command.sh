@@ -7,6 +7,7 @@ export HOME=/root PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/
 lock_file=/run/civic-lens-ops.lock
 repository=/opt/civic-lens
 compose=$repository/deploy/scripts/compose.sh
+# The same file as $CIVIC_LENS_ROOT/env/compose.env in common.sh; sudo resets the environment, so the root is the default /srv/civic-lens.
 image_tag_file=/srv/civic-lens/env/compose.env
 git_root=(git -c "safe.directory=$repository" -C "$repository")
 
@@ -38,7 +39,7 @@ deploy() {
 # A deploy that fails after its migration leaves the old image tag, and an old worker must not run on the new schema.
 start_worker() {
   local tag checkout
-  tag=$(sed -n 's/^CIVIC_LENS_IMAGE_TAG=//p' "$image_tag_file")
+  tag=$(sed -n 's/^CIVIC_LENS_IMAGE_TAG=//p' "$image_tag_file") || exit 1
   checkout=$("${git_root[@]}" rev-parse HEAD)
   if [[ $tag != "$checkout" ]]; then
     echo "The images are tagged $tag, but the checkout is at $checkout. Ask the owner." >&2
@@ -57,7 +58,7 @@ publish() {
   "$compose" run --rm cli releases publish "$key" "$@"
 }
 
-if [[ $* != status && $* != "worker health" && $* != "release sizes" ]]; then
+if [[ $* != status && $* != "worker health" && $* != "release sizes" && $* != "backup status" ]]; then
   [[ -e $lock_file ]] || install -m 600 /dev/null "$lock_file"
   exec 9>"$lock_file"
   if ! flock --nonblock 9; then
@@ -83,6 +84,11 @@ case "$*" in
   "worker start") start_worker ;;
   # usage: backup
   backup) systemctl start civic-lens-backup.service ;;
+  # usage: backup status
+  "backup status")
+    systemctl show civic-lens-backup.service -p ActiveState -p Result -p ExecMainExitTimestamp
+    echo "LastSuccess=$(cat /srv/civic-lens/backup/last-success)"
+    ;;
   # usage: check live
   "check live") cd "$repository"; deploy/scripts/check-live.sh ;;
   # usage: analyses redraft --stale [actions|votes|statements|document-changes|briefs]
