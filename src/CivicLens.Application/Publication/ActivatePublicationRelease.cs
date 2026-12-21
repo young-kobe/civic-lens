@@ -22,15 +22,8 @@ public sealed class ActivatePublicationRelease(IPublicationStore publications, I
 
     private async Task RequireFilesAsync(int releaseNumber, string directoryName, CancellationToken cancellationToken)
     {
-        try
-        {
-            _ = await releases.ReadFileAsync(directoryName, PublicationProtocol.ManifestPath, PublicationProtocol.MaximumManifestBytes,
-                cancellationToken);
-        }
-        catch (FileNotFoundException exception)
-        {
-            throw new ArgumentException($"Release {releaseNumber} has no files on this machine, so it cannot be activated.", exception);
-        }
+        if (!await ReleaseFiles.ExistAsync(releases, directoryName, cancellationToken))
+            throw new ArgumentException($"Release {releaseNumber} has no files on this machine, so it cannot be activated.");
     }
 
     // The switch is done when this runs, so a failed read must not fail the command. Each failure empties only its own lists.

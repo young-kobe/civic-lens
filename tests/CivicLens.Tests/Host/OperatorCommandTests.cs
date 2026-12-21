@@ -90,6 +90,30 @@ public sealed class OperatorCommandTests
         Assert.Empty(result.ComposeArguments);
     }
 
+    [Fact]
+    public async Task TheRetiredReleasePruneForwardsTheBoundedCount()
+    {
+        string[] arguments = ["releases", "retired", "prune", "5"];
+
+        var result = await RunAsync(arguments, 0);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal(new[] { "run", "--rm", "cli" }.Concat(arguments), result.ComposeArguments);
+    }
+
+    [Theory]
+    [InlineData("releases", "retired", "prune")]
+    [InlineData("releases", "retired", "prune", "0")]
+    [InlineData("releases", "retired", "prune", "10000")]
+    [InlineData("releases", "retired", "prune", "1", "2")]
+    public async Task InvalidRetiredReleasePruneArgumentsNeverInvokeCompose(params string[] arguments)
+    {
+        var result = await RunAsync(arguments, 0);
+
+        Assert.Equal(2, result.ExitCode);
+        Assert.Empty(result.ComposeArguments);
+    }
+
     // Backfills run with the worker stopped; these commands must never stop or start another service.
     [Theory]
     [InlineData("stop", new[] { "stop", "worker" })]
