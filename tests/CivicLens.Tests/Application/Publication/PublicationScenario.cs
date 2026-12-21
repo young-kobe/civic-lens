@@ -597,6 +597,16 @@ internal sealed class FakePublicationStore : IPublicationStore
         return active;
     }
 
+    public Exception? FailOnRowPrune { get; set; }
+    public List<int> RowPruneLimits { get; } = [];
+
+    public Task<RetiredReleaseRowsPruned> PruneRetiredReleaseRowsAsync(int limit, Func<CancellationToken, Task<string?>> readServedDirectory,
+        CancellationToken cancellationToken)
+    {
+        RowPruneLimits.Add(limit);
+        return FailOnRowPrune is null ? Task.FromResult(new RetiredReleaseRowsPruned(0, 0, 0, false)) : throw FailOnRowPrune;
+    }
+
     public async Task PruneAsync(Func<ReleaseRetentionPlan, string?, CancellationToken, Task> retire, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
