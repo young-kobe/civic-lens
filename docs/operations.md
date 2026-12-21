@@ -1124,15 +1124,21 @@ The withdrawal tables add a second need. Every publish whose release lists a wit
 
 ### Retired release rows
 
-A release that leaves retention loses its per-release snapshot rows. The release row stays. Each publish deletes the rows of up to 3 such releases. Earlier releases keep their rows until the owner runs the catch-up. Run it once per database, with the worker running or stopped, because each release is one short transaction that takes the review locks.
+A release that leaves retention loses its per-release snapshot rows once its folder is gone. The release row stays. A release whose folder still exists keeps its rows. Each publish deletes the rows of up to 3 such releases. Earlier releases keep their rows until the owner runs the catch-up. Run it once per database. Each release is one short transaction that takes the review locks.
 
 ```sh
 dotnet run --no-build --configuration Release --project src/CivicLens.Host -- releases retired prune <limit>
 ```
 
-The command needs `CIVIC_LENS_DATABASE`, `CIVIC_LENS_REVIEW_OWNER`, and `CIVIC_LENS_RELEASE_DIRECTORY`. It deletes the rows of the oldest `<limit>` releases that are not retained and still hold rows. It prints `examined`, `pruned`, `rowsDeleted`, and `moreRemain`. A release that became retained after the selection counts as examined and keeps its rows. Run the command until `moreRemain` is `false`. A run with nothing left changes nothing. Start with a limit of 10 and check the time of the first run.
+The command needs `CIVIC_LENS_DATABASE`, `CIVIC_LENS_REVIEW_OWNER`, and `CIVIC_LENS_RELEASE_DIRECTORY`. It deletes the rows of the oldest `<limit>` releases that are not retained, hold no files, and still hold rows. It prints `examined`, `pruned`, `rowsDeleted`, and `moreRemain`. A release that became retained or got files after the selection counts as examined and keeps its rows. Start with a limit of 10 and check the time of the first run. Run the command until `moreRemain` is `false`. A run with nothing left changes nothing.
 
-A delete only makes space reusable inside the same table. The files keep their size. After the catch-up, reclaim the space of each large table, one table at a time, in a quiet window: `release_correction_histories`, `release_bill_statuses`, and `release_bill_histories`. Run `VACUUM (FULL, ANALYZE) <table>;` in `psql` as the owner role. `VACUUM FULL` takes an exclusive lock on the table for minutes, so readers of the table wait. It needs free disk about equal to the size of the surviving rows, plus their indexes. Check the free disk and the table size before each run. The public site reads these tables only through the active release views, so run it when no publish is due.
+A delete only makes space reusable inside the same table. The files keep their size. After the catch-up, reclaim the space of the large tables `release_correction_histories`, `release_bill_statuses`, and `release_bill_histories`. Do these steps:
+
+1. Check the free disk. `VACUUM FULL` needs free disk about equal to the size of the surviving rows plus their indexes.
+2. Run `worker stop`, so no publish runs.
+3. Run `VACUUM (FULL, ANALYZE) <table>;` in `psql` as the owner role, for one table at a time. The command takes an exclusive lock for minutes. The live bill and correction read routes wait during each rewrite.
+4. Check the free disk again before the next table.
+5. Run `worker start`.
 
 ### Entries backfill
 

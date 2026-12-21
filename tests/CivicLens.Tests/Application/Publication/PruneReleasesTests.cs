@@ -137,10 +137,13 @@ public sealed class PruneReleasesTests
     public async Task AskTheStoreToDeleteTheRowsOfRetiredReleasesSoTheTablesStopGrowingWithEveryPublish()
     {
         var scenario = Seed(35, active: 35);
+        scenario.Releases.Active = "release-3";
 
         await Prune(scenario).ExecuteAsync();
 
         Assert.Single(scenario.Publications.RowPruneLimits);
+        Assert.Equal(["release-3"], scenario.Publications.RowPruneServed);
+        Assert.Equal([4], scenario.Publications.RetiredFoldersWhenRowsPruned);
     }
 
     [Fact]
@@ -151,7 +154,8 @@ public sealed class PruneReleasesTests
 
         await Prune(scenario).ExecuteAsync();
 
-        Assert.Contains("release-1", scenario.Releases.RetiredEver);
+        Assert.Equal(5, scenario.Releases.RetiredEver.Count);
+        Assert.Empty(scenario.Releases.Retired);
         Assert.Single(scenario.Publications.RowPruneLimits);
     }
 

@@ -599,12 +599,15 @@ internal sealed class FakePublicationStore : IPublicationStore
 
     public Exception? FailOnRowPrune { get; set; }
     public List<int> RowPruneLimits { get; } = [];
+    public List<string?> RowPruneServed { get; } = [];
+    public List<int> RetiredFoldersWhenRowsPruned { get; } = [];
 
-    public Task<RetiredReleaseRowsPruned> PruneRetiredReleaseRowsAsync(int limit, Func<CancellationToken, Task<string?>> readServedDirectory,
-        CancellationToken cancellationToken)
+    public async Task<RetiredReleaseRowsPruned> PruneRetiredReleaseRowsAsync(int limit, IReleaseDirectory releases, CancellationToken cancellationToken)
     {
         RowPruneLimits.Add(limit);
-        return FailOnRowPrune is null ? Task.FromResult(new RetiredReleaseRowsPruned(0, 0, 0, false)) : throw FailOnRowPrune;
+        RowPruneServed.Add(await releases.GetActiveAsync(cancellationToken));
+        RetiredFoldersWhenRowsPruned.Add(((FakeReleaseDirectory)releases).RetiredEver.Count);
+        return FailOnRowPrune is null ? new RetiredReleaseRowsPruned(0, 0, 0, false) : throw FailOnRowPrune;
     }
 
     public async Task PruneAsync(Func<ReleaseRetentionPlan, string?, CancellationToken, Task> retire, CancellationToken cancellationToken)

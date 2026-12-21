@@ -14,7 +14,7 @@ public sealed class PruneReleases(IPublicationStore publications, IReleaseDirect
     {
         await TryAsync(() => publications.PruneAsync(RetireAsync, CancellationToken.None), FilesFailure);
         await TryAsync(() => releases.DeleteRetiredAsync(cancellationToken), FilesFailure);
-        await TryAsync(() => publications.PruneRetiredReleaseRowsAsync(RowsPrunedPerPublish, releases.GetActiveAsync, CancellationToken.None),
+        await TryAsync(() => publications.PruneRetiredReleaseRowsAsync(RowsPrunedPerPublish, releases, CancellationToken.None),
             RowsFailure);
     }
 

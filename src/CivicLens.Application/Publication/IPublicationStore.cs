@@ -20,10 +20,9 @@ public interface IPublicationStore
 
     /// <summary>
     /// Deletes the per-release rows of up to <paramref name="limit"/> of the oldest releases that are not retained and still hold rows. One release is one transaction.
-    /// A release that became retained since the selection keeps its rows. The release row stays.
+    /// A release that became retained since the selection keeps its rows, and so does a release whose folder still holds files. The release row stays.
     /// </summary>
-    Task<RetiredReleaseRowsPruned> PruneRetiredReleaseRowsAsync(int limit, Func<CancellationToken, Task<string?>> readServedDirectory,
-        CancellationToken cancellationToken);
+    Task<RetiredReleaseRowsPruned> PruneRetiredReleaseRowsAsync(int limit, IReleaseDirectory releases, CancellationToken cancellationToken);
 
     Task<IReadOnlyDictionary<PublishedRecordReference, ReviewedRecord>> ReadReviewStatusesAsync(
         IReadOnlyCollection<PublishedRevisionBinding> published, CancellationToken cancellationToken);

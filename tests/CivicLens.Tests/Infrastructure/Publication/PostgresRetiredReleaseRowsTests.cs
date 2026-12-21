@@ -26,6 +26,31 @@ public sealed class PostgresRetiredReleaseRowsTests(PostgresCollection postgres)
         "release_bill_statuses", "release_bill_histories", "release_correction_histories"
     ];
 
+    // The first read of the selection ends when the fourth candidate file check ends. AfterSelection runs once, after the last candidate check.
+    private sealed class TestReleaseDirectory(string? served, HashSet<string> folders) : IReleaseDirectory
+    {
+        private int reads;
+        public string? Served { get; set; } = served;
+        public HashSet<string> Folders { get; } = folders;
+        public Func<Task>? AfterSelection { get; set; }
+        public int CandidateChecks { get; } = 4;
+
+        public async Task<byte[]> ReadFileAsync(string directoryName, string relativePath, int maximumBytes, CancellationToken cancellationToken)
+        {
+            var exists = Folders.Contains(directoryName);
+            if (++reads == CandidateChecks && AfterSelection is not null) await AfterSelection();
+            return exists ? [1] : throw new FileNotFoundException("The folder is gone.");
+        }
+
+        public Task<string?> GetActiveAsync(CancellationToken cancellationToken) => Task.FromResult(Served);
+        public Task<IReleaseStaging> BeginAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<IReadOnlyList<string>> ListFilesAsync(string directoryName, string folder, int maximumFiles, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task DeleteAsync(string directoryName, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task RetireAsync(ReleaseRetentionPlan plan, IReadOnlyCollection<string> keepDirectoryNames, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task DeleteRetiredAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task ActivateAsync(string directoryName, CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
     private string connectionString = null!;
     private PostgresPublicationStore publications = null!;
     private string[] directories = null!;
@@ -58,7 +83,7 @@ public sealed class PostgresRetiredReleaseRowsTests(PostgresCollection postgres)
     {
         var before = await CountsAsync();
 
-        var result = await publications.PruneRetiredReleaseRowsAsync(100, NoServedDirectory, default);
+        var result = await publications.PruneRetiredReleaseRowsAsync(100, ReleaseFolders(), default);
 
         var after = await CountsAsync();
         Assert.Equal(new RetiredReleaseRowsPruned(4, 4, result.RowsDeleted, false), result);
@@ -77,7 +102,7 @@ public sealed class PostgresRetiredReleaseRowsTests(PostgresCollection postgres)
         await publications.ActivateAsync(1, (_, _) => Task.CompletedTask, default);
         var before = await CountsAsync();
 
-        var result = await publications.PruneRetiredReleaseRowsAsync(100, ServedDirectory(2), default);
+        var result = await publications.PruneRetiredReleaseRowsAsync(100, ReleaseFolders(served: 2), default);
 
         var after = await CountsAsync();
         Assert.Equal((2, 2), (result.Examined, result.Pruned));
@@ -90,14 +115,83 @@ public sealed class PostgresRetiredReleaseRowsTests(PostgresCollection postgres)
     }
 
     [Fact]
-    public async Task AReleaseThatBecomesRetainedAfterTheSelectionKeepsItsRowsBecauseTheDeleteChecksAgainUnderTheLock()
+    public async Task AReleaseThatIsServedAfterTheSelectionKeepsItsRowsBecauseTheDeleteChecksAgainUnderTheLock()
     {
         var before = await CountsAsync();
-        var calls = 0;
+        var releases = ReleaseFolders();
+        releases.AfterSelection = () => { releases.Served = directories[0]; return Task.CompletedTask; };
 
-        var result = await publications.PruneRetiredReleaseRowsAsync(100,
-            _ => Task.FromResult<string?>(++calls == 1 ? null : directories[0]), default);
+        var result = await publications.PruneRetiredReleaseRowsAsync(100, releases, default);
 
+        await AssertOnlyReleaseOneKeptAsync(before, result);
+    }
+
+    [Fact]
+    public async Task AReleaseThatBecomesActiveAfterTheSelectionKeepsItsRowsBecauseTheDeleteChecksAgainUnderTheLock()
+    {
+        var before = await CountsAsync();
+        var releases = ReleaseFolders();
+        releases.AfterSelection = () => publications.ActivateAsync(1, (_, _) => Task.CompletedTask, default);
+
+        var result = await publications.PruneRetiredReleaseRowsAsync(100, releases, default);
+
+        await AssertOnlyReleaseOneKeptAsync(before, result);
+    }
+
+    [Fact]
+    public async Task AReleaseThatTheRetentionPlanKeepsAfterTheSelectionKeepsItsRowsBecauseTheDeleteReadsThePlanAgainUnderTheLock()
+    {
+        var before = await CountsAsync();
+        var releases = ReleaseFolders();
+        releases.AfterSelection = () => ExecuteAsync("UPDATE publication_releases SET published_at_utc_ticks = published_at_utc_ticks - 864000000000 WHERE release_number = 1");
+
+        var result = await publications.PruneRetiredReleaseRowsAsync(100, releases, default);
+
+        await AssertOnlyReleaseOneKeptAsync(before, result);
+    }
+
+    [Fact]
+    public async Task AReleaseWhoseFolderStillExistsKeepsItsRowsUntilTheFolderIsGoneBecauseActivateAndTheVerifiersNeedTheRowsOfAReleaseWithFiles()
+    {
+        var before = await CountsAsync();
+        var releases = ReleaseFolders(null, 1);
+
+        var first = await publications.PruneRetiredReleaseRowsAsync(100, releases, default);
+
+        Assert.Equal((3, 3, false), (first.Examined, first.Pruned, first.MoreRemain));
+        Assert.Equal(before[("release_correction_histories", 1)], (await CountsAsync())[("release_correction_histories", 1)]);
+        releases.Folders.Clear();
+
+        var second = await publications.PruneRetiredReleaseRowsAsync(100, releases, default);
+
+        Assert.Equal((1, 1), (second.Examined, second.Pruned));
+        var after = await CountsAsync();
+        Assert.All(DeletedTables, table => Assert.Equal(0, after[(table, 1)]));
+    }
+
+    [Fact]
+    public async Task AFolderThatAppearsAfterTheSelectionKeepsTheRowsBecauseTheDeleteChecksTheFilesAgainUnderTheLock()
+    {
+        var before = await CountsAsync();
+        var releases = ReleaseFolders();
+        releases.AfterSelection = () => { releases.Folders.Add(directories[0]); return Task.CompletedTask; };
+
+        var result = await publications.PruneRetiredReleaseRowsAsync(100, releases, default);
+
+        await AssertOnlyReleaseOneKeptAsync(before, result);
+    }
+
+    [Fact]
+    public async Task ReleasesWithFoldersDoNotUseUpTheLimitSoTheOldestOfThemCannotStarveTheBoundedRun()
+    {
+        var result = await publications.PruneRetiredReleaseRowsAsync(2, ReleaseFolders(null, 1, 2), default);
+
+        Assert.Equal((2, 2, false), (result.Examined, result.Pruned, result.MoreRemain));
+        Assert.Equal(0, (await CountsAsync())[("release_bill_statuses", 3)]);
+    }
+
+    private async Task AssertOnlyReleaseOneKeptAsync(Dictionary<(string Table, int Release), int> before, RetiredReleaseRowsPruned result)
+    {
         var after = await CountsAsync();
         Assert.Equal((4, 3), (result.Examined, result.Pruned));
         Assert.All(DeletedTables, table => Assert.Equal(before[(table, 1)], after[(table, 1)]));
@@ -107,10 +201,10 @@ public sealed class PostgresRetiredReleaseRowsTests(PostgresCollection postgres)
     [Fact]
     public async Task ASecondRunDeletesNothingBecauseTheFirstRunLeftNoRetiredReleaseWithRows()
     {
-        await publications.PruneRetiredReleaseRowsAsync(100, NoServedDirectory, default);
+        await publications.PruneRetiredReleaseRowsAsync(100, ReleaseFolders(), default);
         var before = await CountsAsync();
 
-        var second = await publications.PruneRetiredReleaseRowsAsync(100, NoServedDirectory, default);
+        var second = await publications.PruneRetiredReleaseRowsAsync(100, ReleaseFolders(), default);
 
         Assert.Equal(new RetiredReleaseRowsPruned(0, 0, 0, false), second);
         Assert.Equal(before, await CountsAsync());
@@ -119,20 +213,19 @@ public sealed class PostgresRetiredReleaseRowsTests(PostgresCollection postgres)
     [Fact]
     public async Task TheLimitBoundsTheWorkToTheOldestReleasesAndTheNextRunFinishesTheRest()
     {
-        var first = await publications.PruneRetiredReleaseRowsAsync(2, NoServedDirectory, default);
+        var first = await publications.PruneRetiredReleaseRowsAsync(2, ReleaseFolders(), default);
 
         var afterFirst = await CountsAsync();
         Assert.Equal((2, 2, true), (first.Examined, first.Pruned, first.MoreRemain));
         Assert.All(DeletedTables, table => Assert.Equal([0, 0, 1, 1], new[] { 1, 2, 3, 4 }.Select(number => Math.Min(afterFirst[(table, number)], 1))));
 
-        var second = await publications.PruneRetiredReleaseRowsAsync(2, NoServedDirectory, default);
+        var second = await publications.PruneRetiredReleaseRowsAsync(2, ReleaseFolders(), default);
 
         Assert.Equal((2, 2, false), (second.Examined, second.Pruned, second.MoreRemain));
     }
 
-    private static Task<string?> NoServedDirectory(CancellationToken cancellationToken) => Task.FromResult<string?>(null);
-
-    private Func<CancellationToken, Task<string?>> ServedDirectory(int number) => _ => Task.FromResult<string?>(directories[number - 1]);
+    private TestReleaseDirectory ReleaseFolders(int? served = null, params int[] withFiles) =>
+        new(served is null ? null : directories[served.Value - 1], [.. withFiles.Select(number => directories[number - 1])]);
 
     private Task CommitAsync(int number, int? baseNumber) =>
         publications.CommitAsync("auth0|owner", new PublicationCommit(number, baseNumber, $"{number:D6}-{Guid.NewGuid():N}", [], [])

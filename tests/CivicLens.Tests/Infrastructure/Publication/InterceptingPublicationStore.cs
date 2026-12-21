@@ -102,9 +102,8 @@ internal sealed class InterceptingPublicationStore(IPublicationStore inner) : IP
     public Task PruneAsync(Func<ReleaseRetentionPlan, string?, CancellationToken, Task> retire, CancellationToken cancellationToken) =>
         inner.PruneAsync(retire, cancellationToken);
 
-    public Task<RetiredReleaseRowsPruned> PruneRetiredReleaseRowsAsync(int limit, Func<CancellationToken, Task<string?>> readServedDirectory,
-        CancellationToken cancellationToken) =>
-        inner.PruneRetiredReleaseRowsAsync(limit, readServedDirectory, cancellationToken);
+    public Task<RetiredReleaseRowsPruned> PruneRetiredReleaseRowsAsync(int limit, IReleaseDirectory releases, CancellationToken cancellationToken) =>
+        inner.PruneRetiredReleaseRowsAsync(limit, releases, cancellationToken);
 
     public Task<IReadOnlyDictionary<PublishedRecordReference, ReviewedRecord>> ReadReviewStatusesAsync(
         IReadOnlyCollection<PublishedRevisionBinding> published, CancellationToken cancellationToken) =>
