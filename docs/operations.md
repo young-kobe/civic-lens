@@ -1124,7 +1124,7 @@ The withdrawal tables add a second need. Every publish whose release lists a wit
 
 ### Retired release rows
 
-A release that leaves retention loses its per-release snapshot rows once its folder is gone. The release row stays. A release whose folder still exists keeps its rows. Each publish deletes the rows of up to 3 such releases. Earlier releases keep their rows until the owner runs the catch-up. Run it once per database. Each release is one short transaction that takes the review locks.
+A release that leaves retention loses its per-release snapshot rows once its folder is gone. The release row stays. A release whose folder still exists keeps its rows. Each publish deletes the rows of up to 3 such releases. Earlier releases keep their rows until the owner runs the catch-up. Each database needs the catch-up only once. Each release is one short transaction that takes the review locks.
 
 ```sh
 dotnet run --no-build --configuration Release --project src/CivicLens.Host -- releases retired prune <limit>
