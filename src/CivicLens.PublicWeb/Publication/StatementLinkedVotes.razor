@@ -7,15 +7,25 @@
     <ul class="choices detail-quotes" role="list">
         @foreach (var vote in Data.Votes)
         {
-            <li>
-                <h3><a href="@(RootPath + PublicationProtocol.RecordPagePath(vote.VoteRecordId))">@vote.VoteHeadline</a></h3>
-                <AiLabel Text="@vote.VoteLabel" Origin="vote.VoteTextOrigin" />
-                <p class="muted small">@Moment.Day(vote.VotedOn) · @RelationshipPageView.CitedRevision(PublishedRecordKind.Statement, vote.CitedStatementRevisionNumber) · @RelationshipPageView.CitedRevision(PublishedRecordKind.Vote, vote.CitedVoteRevisionNumber) · <a href="@(RootPath + PublicationProtocol.RecordPagePath(vote.RelationshipRecordId))">@PublishedRecordLabels.RelationshipType(vote.RelationshipType)</a> · @RelationshipPageView.CitedRevision(PublishedRecordKind.Relationship, vote.RelationshipRevisionNumber)</p>
-                <p class="muted small">@RelationshipPageView.LinkedNote</p>
-                <AiSummary TextOrigin="vote.ReasonTextOrigin" Label="@vote.ReasonLabel">
-                    <ChildContent><p><AiText Text="@vote.Reason" Origin="vote.ReasonTextOrigin" /></p></ChildContent>
-                    <Check>@RelationshipPageView.Caveat <a href="@(RootPath + PublicationProtocol.RecordPagePath(vote.RelationshipRecordId) + "#source")">@SourceFold.Title</a></Check>
-                </AiSummary>
+            <li class="detail-stack">
+                <div>
+                    <h3><a href="@(RootPath + PublicationProtocol.RecordPagePath(vote.VoteRecordId))">@vote.VoteHeadline</a></h3>
+                    <AiLabel Text="@vote.VoteLabel" Origin="vote.VoteTextOrigin" />
+                </div>
+                <p>
+                    @if (vote.LinkedOfficialName is { } name && vote.CitedVoteCast is { } cast)
+                    {
+                        <a href="@(RootPath + PublicationProtocol.OfficialPagePath(vote.LinkedOfficialId))">@name</a>@(" voted ")<SharedVoteCast Side="@PublishedOfficialVote.SideOf(cast)"><CastWord Cast="@cast" /></SharedVoteCast>@(" on ")@($"{Moment.Day(vote.VotedOn)}.")
+                    }
+                    else
+                    {
+                        @Moment.Day(vote.VotedOn)
+                        @if (vote.LinkedOfficialName is { } speaker)
+                        {
+                            @(" · ")@VotePageView.MemberNoPosition(speaker)
+                        }
+                    }
+                </p>
                 <CitationQuote Label="@RelationshipPageView.QuoteLabel" Quote="@vote.Quote" />
                 <CitationQuote Label="@RelationshipPageView.FactLabel(PublishedRecordKind.Vote)" Quote="@vote.Fact">
                     @if (vote.FactLabel is { } label)
@@ -23,19 +33,15 @@
                         <AiLabel Text="@label" Origin="vote.FactTextOrigin" />
                     }
                 </CitationQuote>
-                @if (vote.LinkedOfficialName is { } name)
-                {
-                    <p class="muted small">
-                        @if (vote.CitedVoteCast is { } cast)
-                        {
-                            <a href="@(RootPath + PublicationProtocol.OfficialPagePath(vote.LinkedOfficialId))">@name</a>@(" voted ")<SharedVoteCast Side="@PublishedOfficialVote.SideOf(cast)"><CastWord Cast="@cast" /></SharedVoteCast>@(" on ")@($"{Moment.Day(vote.VotedOn)}.")
-                        }
-                        else
-                        {
-                            @VotePageView.MemberNoPosition(name)
-                        }
-                    </p>
-                }
+                <a href="@(RootPath + PublicationProtocol.RecordPagePath(vote.RelationshipRecordId))">@PublishedRecordLabels.RelationshipType(vote.RelationshipType)</a>
+                <AiSummary TextOrigin="vote.ReasonTextOrigin" Label="@vote.ReasonLabel">
+                    <ChildContent><p><AiText Text="@vote.Reason" Origin="vote.ReasonTextOrigin" /></p></ChildContent>
+                    <Check>@RelationshipPageView.Caveat <a href="@(RootPath + PublicationProtocol.RecordPagePath(vote.RelationshipRecordId) + "#source")">@SourceFold.Title</a></Check>
+                </AiSummary>
+                <SourceFold Summary="@RelationshipPageView.LinkedHeading" FoldId="@((string?)null)">
+                    <p class="small">@RelationshipPageView.CitedRevision(PublishedRecordKind.Statement, vote.CitedStatementRevisionNumber) · @RelationshipPageView.CitedRevision(PublishedRecordKind.Vote, vote.CitedVoteRevisionNumber) · @RelationshipPageView.CitedRevision(PublishedRecordKind.Relationship, vote.RelationshipRevisionNumber)</p>
+                    <p class="muted small">@RelationshipPageView.LinkedNote</p>
+                </SourceFold>
             </li>
         }
     </ul>

@@ -71,10 +71,20 @@ public sealed class StatementDetailPageTests
         Assert.Equal("Current vote title", section.QuerySelector("h3 a")!.TextContent);
         Assert.Equal("https://civic-lens.test/records/" + new string('b', 64) + ".html", section.QuerySelector("h3 a")!.GetAttribute("href"));
         Assert.Contains(section.QuerySelectorAll("a"), link => link.GetAttribute("href") == "https://civic-lens.test/records/" + new string('d', 64) + ".html");
-        Assert.Contains("Vote, revision 1", section.TextContent);
-        Assert.Contains("Statement, revision 1", section.TextContent);
-        Assert.Contains("Relationship, revision 2", section.TextContent);
-        Assert.Contains(RelationshipPageView.LinkedNote, section.TextContent);
+        var revisions = Assert.Single(section.QuerySelectorAll("details"));
+        Assert.False(revisions.HasAttribute("open"));
+        Assert.Single(page.QuerySelectorAll("#source"));
+        Assert.Contains("Vote, revision 1", revisions.TextContent);
+        Assert.Contains("Statement, revision 1", revisions.TextContent);
+        Assert.Contains("Relationship, revision 2", revisions.TextContent);
+        Assert.Contains(RelationshipPageView.LinkedNote, revisions.TextContent);
+        var cast = section.QuerySelector("p")!;
+        var evidence = section.QuerySelectorAll("blockquote");
+        var explanation = section.QuerySelector(".ai-summary")!;
+        Assert.Contains("No (Nay)", cast.TextContent);
+        Assert.True(ListPageRender.Precedes(cast, evidence.First()));
+        Assert.True(ListPageRender.Precedes(evidence.Last(), explanation));
+        Assert.True(ListPageRender.Precedes(explanation, revisions));
         Assert.Contains("Statement about a vote", section.TextContent);
         Assert.Contains("The speaker said this.", section.TextContent);
         Assert.Contains("Result: Passed", section.TextContent);
@@ -82,7 +92,6 @@ public sealed class StatementDetailPageTests
         Assert.Equal(PublishedWording.ModelRelationship, section.QuerySelector(".ai-summary .ai-label")!.TextContent);
         Assert.Equal("model", section.QuerySelector(".ai-summary .ai-label")!.GetAttribute("data-origin"));
         Assert.Single(section.QuerySelectorAll(".ai-summary button.term"));
-        Assert.Contains("No (Nay)", section.TextContent);
         Assert.Equal("before=sv.7.20260510." + new string('c', 64), Uri.UnescapeDataString(section.QuerySelector(".pager a[rel=prev]")!.GetAttribute("href")!.Split('?')[1]));
         Assert.Equal("cursor=sv.7.20260503." + new string('b', 64), Uri.UnescapeDataString(section.QuerySelector(".pager a[rel=next]")!.GetAttribute("href")!.Split('?')[1]));
     }
@@ -113,6 +122,18 @@ public sealed class StatementDetailPageTests
         Assert.DoesNotContain("Not voting", section.TextContent, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("No (Nay)", section.TextContent);
         Assert.Null(section.QuerySelector(".pager"));
+    }
+
+    [Fact]
+    public async Task ALinkedVoteWithoutAPublishedSpeakerKeepsTheDateAndAttributesNoCast()
+    {
+        var linked = LinkedVote() with { LinkedOfficialName = null, CitedVoteCast = PublishedPartyMajority.Nay };
+        var page = await RenderAsync<StatementDetailPage, StatementPageData>(Statement() with { LinkedVotes = new([linked], null, null) });
+
+        var section = page.QuerySelector("#statement-linked-votes-title")!.ParentElement!;
+        Assert.Contains("10 May 2026", section.TextContent);
+        Assert.DoesNotContain("No (Nay)", section.TextContent);
+        Assert.DoesNotContain("Mark Kelly", section.TextContent);
     }
 
     [Fact]
