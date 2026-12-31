@@ -494,6 +494,18 @@ try
         return await PeopleCommand.ExecuteAsync(args, people, memberRoster, owner, cancellation.Token);
     }
 
+    if (RetiredReleaseRowsCommand.Matches(args))
+    {
+        var (connectionString, owner) = OwnerCommand.ReadEnvironment();
+        var releaseRoot = Environment.GetEnvironmentVariable("CIVIC_LENS_RELEASE_DIRECTORY");
+        if (string.IsNullOrWhiteSpace(releaseRoot))
+            throw new ArgumentException("Release commands require CIVIC_LENS_RELEASE_DIRECTORY.");
+        executing = true;
+        return await RetiredReleaseRowsCommand.ExecuteAsync(args,
+            new PruneRetiredReleaseRows(PostgresPublicationStore.FromConnectionString(connectionString, codeVersion), new FileReleaseDirectory(releaseRoot)),
+            owner, Console.Out, Console.Error, cancellation.Token);
+    }
+
     if (ReleaseCommand.Matches(args))
     {
         var (connectionString, owner) = OwnerCommand.ReadEnvironment();

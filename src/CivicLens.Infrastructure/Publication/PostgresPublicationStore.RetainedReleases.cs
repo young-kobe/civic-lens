@@ -70,11 +70,13 @@ public sealed partial class PostgresPublicationStore
         var current = await db.Set<PublicationReleaseRow>().SingleOrDefaultAsync(row => row.ReleaseNumber == release.ReleaseNumber,
             cancellationToken) ?? throw new InvalidDataException("The prepared release no longer exists.");
         var served = await readServedDirectory(cancellationToken);
-        var retained = plan.KeptNumbers.Contains(release.ReleaseNumber) || current.IsActive || current.DirectoryName == served;
-        if (!retained || current.DirectoryName != release.DirectoryName)
+        if (!IsRetained(plan, current, served) || current.DirectoryName != release.DirectoryName)
             throw new InvalidDataException("The prepared release is no longer retained.");
         return current;
     }
+
+    private static bool IsRetained(ReleaseRetentionPlan plan, PublicationReleaseRow release, string? servedDirectory) =>
+        plan.KeptNumbers.Contains(release.ReleaseNumber) || release.IsActive || release.DirectoryName == servedDirectory;
 
     private sealed record RetainedReleaseSelection(PublicationReleaseSummary[] Releases, string Fingerprint)
     {

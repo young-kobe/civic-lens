@@ -133,6 +133,32 @@ public sealed class PruneReleasesTests
         Assert.Equal(ReleaseRetention.NewestKept, scenario.Releases.Directories.Count);
     }
 
+    [Fact]
+    public async Task AskTheStoreToDeleteTheRowsOfRetiredReleasesSoTheTablesStopGrowingWithEveryPublish()
+    {
+        var scenario = Seed(35, active: 35);
+        scenario.Releases.Active = "release-3";
+
+        await Prune(scenario).ExecuteAsync();
+
+        Assert.Single(scenario.Publications.RowPruneLimits);
+        Assert.Equal(["release-3"], scenario.Publications.RowPruneServed);
+        Assert.Equal([4], scenario.Publications.RetiredFoldersWhenRowsPruned);
+    }
+
+    [Fact]
+    public async Task AFailedRowDeleteNeverFailsThePruneAndTheFilesAreStillRetiredSoThePublishStaysDone()
+    {
+        var scenario = Seed(35, active: 35);
+        scenario.Publications.FailOnRowPrune = new InvalidOperationException("The delete failed.");
+
+        await Prune(scenario).ExecuteAsync();
+
+        Assert.Equal(5, scenario.Releases.RetiredEver.Count);
+        Assert.Empty(scenario.Releases.Retired);
+        Assert.Single(scenario.Publications.RowPruneLimits);
+    }
+
     private static PruneReleases Prune(PublicationScenario scenario) =>
         new(scenario.Publications, scenario.Releases, NullLogger<PruneReleases>.Instance);
 

@@ -170,6 +170,12 @@ case "$*" in
     number "$4"
     "$compose" run --rm cli releases entries backfill "$4"
     ;;
+  # usage: releases retired prune <count>
+  "releases retired prune "*)
+    [[ $# -eq 4 ]] || refuse
+    number "$4"
+    "$compose" run --rm cli releases retired prune "$4"
+    ;;
   # usage: releases entries verify
   "releases entries verify") "$compose" run --rm cli releases entries verify ;;
   # usage: releases columns backfill
