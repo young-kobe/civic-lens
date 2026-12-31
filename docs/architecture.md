@@ -13,7 +13,7 @@ The system has one repository and three runtime parts. A C# application runs col
 ### Record terms
 
 - A **statement** is a public communication by an official in their own words. It comes from the official, their office, or the official record of their remarks. It states a position, makes a claim, or claims credit. One statement covers one source document, such as a press release or a floor speech. It holds the speaker, the date, a short account, and exact cited quotations.
-- An **executive action** is a presidential document that the Federal Register publishes: an executive order, a proclamation, a notice, or a memorandum. Its record holds the official title and the facts of the document. An original document also has its body text, stored beside the record. This slice holds no summary.
+- An **executive action** is a presidential document that the Federal Register publishes: an executive order, a proclamation, a notice, or a memorandum. Its record holds the official title and the facts of the document. An original document also has its body text, stored beside the record. The optional [summary](architecture/executive-actions.md) is off by default.
 - An **action** is an act that an official performs in their official capacity. The institution where it happened records it. Examples are sponsoring or cosponsoring a bill, withdrawing a cosponsorship, and casting a roll-call vote. Each action states whether it is a proposal, a procedural act, or a decision. What happens to a bill later is context, because it is an act of Congress, not of the official.
 - A **relationship** is a reviewed link of a named type between a statement and an action or a vote. Examples are "describes own bill", "states position on", and "claims credit for". Chronology alone never creates one. The worker drafts relationships. A person reviews them. An approved relationship publishes in a release.
 
@@ -31,31 +31,16 @@ The system has one repository and three runtime parts. A C# application runs col
 
 ### Status
 
-Implemented:
+The worker collects official sources, stores immutable captures and tracks changes.
+It prepares statements, bills, votes, executive actions, document changes and weekly briefs.
+A person reviews proposed links between statements and approved bills or votes.
+The [private retrieval pilot](architecture/statements.md#relationship-retrieval-baseline) runs separately from publication.
 
-- configured collection with durable jobs, discovery, and admission
-- the Congress.gov bill stream with its relevance gate and action candidates
-- the Congress.gov House vote stream and the Voteview Senate vote files, with their vote candidates
-- text extraction, history, and comparison
-- AI drafting of document-change accounts
-- the statement gate and statement drafting
-- AI drafting of bill action records
-- AI drafting of House and Senate vote records, one for each roll call, from the vote candidates
-- action review, with person edits and withdrawals on records that code approved
-- vote review: person edits, version-bound decisions, and the tracked member votes beside their citations
-- brief review: person edits, version-bound decisions, and a derived flag for changed cited records
-- AI drafting of relationships between approved statements and approved actions or votes
-- relationship review: person edits, version-bound decisions, and a derived flag for changed cited records
-- AI drafting of weekly briefs from the records published in a closed week
-- the authenticated review workspace
-- release publication of document changes, statements, actions, votes, weekly briefs, and relationships
-- related records on the statement, action, and vote pages
-- the public pages that `PublicApi` serves: officials, official profiles, party voting boards, issues, weekly briefs, about, method, reader reports, and search
-- presidential documents from the Federal Register, recorded as code-approved executive actions with their official titles and captured disposition notes
-- record withdrawals, the member roster, and member photos
-- the public search service with its own Postgres database, fed from published releases
+`PublicApi` serves every public page through [PublicWeb](architecture/public-site.md).
+It reads published records through restricted `public_api` views and uses its own database for search.
+Caddy serves release photos. A Jetson runs the services with Docker Compose.
 
-Pending: live Auth0 tenant verification, migration of the remaining public routes, the long-term cloud hosting move, AI classification, and MCP. A Jetson with Docker Compose runs temporary production. The [roadmap](roadmap.md) holds the order.
+See the [roadmap](roadmap.md) for pending work and [operations](operations.md#production-runbook) for release checks.
 
 ## Layers and dependency rules
 
@@ -466,5 +451,5 @@ This is the only navigation index.
 | Reader flow matrix and component inventory | [Public site](architecture/public-site.md#behavior) | `src/CivicLens.PublicWeb/Components/` |
 | Server sitemap and robots file from the views | [Public site](architecture/public-site.md#invariants) | `src/CivicLens.PublicApi/Sitemap/SitemapEndpoints.cs` |
 | Pending work, decisions, and work queue | [Roadmap](roadmap.md) | none |
-| Connected Records plan, pipeline, and features (planned) | [Connected Records](connected-records.md), [pipeline](connected-records/pipeline.md), [features](connected-records/features.md) | none |
+| Connected Records pilot and delivery plan | [Connected Records](connected-records.md), [pipeline](connected-records/pipeline.md), [evaluation](connected-records/evaluation.md) | none |
 | Commands and procedures | [Operations](operations.md) | `src/CivicLens.Host/Program.cs` |
