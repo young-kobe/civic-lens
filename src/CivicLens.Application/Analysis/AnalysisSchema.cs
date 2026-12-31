@@ -19,19 +19,6 @@ public static class AnalysisSchema
         return id;
     }
 
-    public static string HeadlineAndSummary(JsonObject? issueIds = null)
-    {
-        var properties = new JsonObject { ["headline"] = TextWithConfidence(), ["summary"] = TextWithConfidence() };
-        var required = new JsonArray("headline", "summary");
-        if (issueIds is not null)
-        {
-            properties["issueIds"] = issueIds;
-            required.Add("issueIds");
-        }
-        var schema = new JsonObject { ["type"] = "object", ["additionalProperties"] = false, ["required"] = required, ["properties"] = properties };
-        return schema.ToJsonString(AnalysisPromptText.CompactJson);
-    }
-
     public static string BillTextDraft(JsonObject? issueIds = null, bool withKeyTerms = false)
     {
         var properties = new JsonObject { ["headline"] = TextWithConfidence(), ["summary"] = SentencesWithConfidence(), ["whyItMatters"] = SentencesWithConfidence() };
