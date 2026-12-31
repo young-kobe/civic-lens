@@ -59,13 +59,8 @@ The apparent later recurrence depends strongly on the most widely backed early b
 
 ## 5. Can readers explain what happened?
 
-**Participants: 0.** No readers were available. We prepared a local [two-case reader instrument](reader-study.html) and ran all four assignments in headless Chromium at 390 and 1,200 pixels. Each assignment completed at both widths. Automation verified identical evidence across layouts, the assignment balance at each position, no horizontal overflow, focus on each new case, required answers, and the two local time and confidence records. These checks measure the instrument's behavior. Comprehension, speed differences and confidence calibration remain unmeasured.
-
-As a separate page-content check, the live House roll 325 record named H.R. 9600, explained the two-thirds threshold and reported passage. Its main text contained none of “Paine,” “memorial” or “location.” A reader following the bill link can seek that context. This check concerned the fetched record page only. Its HTML digest was `f469a6fb3e57518e229c9258c94e6092c6c34f28df2d55b852160a5362c083a0`. [House roll 325 record](https://civic-lens.info/records/e8e1d2f25200157330d663eab65e2dbaff4219ca5ef6dcfaa82386c5f64e9161.html).
-
-The instrument uses controlled excerpts in both layouts. The record view presents newest first. The timeline presents oldest first with a timeline marker. This tests the two presentations together. Every reader sees both layouts on different cases. Rotate A through D across participants and assign before the task. The vote case asks about Sen. Baldwin's two decisions and her reasons. The award case includes events through July 9, 2024. Later opening evidence is absent. Responses stay in memory and the page sends no submissions. Download the HTML and open it in a browser to run it.
-
-Score anonymized answers without the form label. For the vote case, award one point each for the amendment Yea, the passage Nay, the unknown motive and citing both rolls. For the grant case, award one point each for the federal obligation, its amount, the unknown opening at the cutoff and citing the award transaction. Report correctness by case and layout alongside time and confidence. A claim that the site was already operational or that the senator explained her motive is a separate error. [Instrument preflight](reader-preflight.py).
+No readers took part. Browser automation could check layout and navigation only.
+The [reader trial](../../reader.md#decision-test) must still test whether readers understand the evidence.
 
 ## Replay
 
@@ -85,4 +80,4 @@ python3 "$study/coalitions.py" "$inputs"
 python3 "$study/delivery.py"
 ```
 
-For a new dated financial and station observation, run `python3 "$study/delivery.py" --refresh` and compare the output with the fixture. For the optional browser check, install Playwright 1.58.0 into the study environment, install its Chromium or pass a local Chromium executable as the first argument to [reader-preflight.py](reader-preflight.py). Browser checks used the local Chromium headless shell.
+For a new dated financial and station observation, run `python3 "$study/delivery.py" --refresh` and compare the output with the fixture.

@@ -256,7 +256,6 @@ Bill detail responses add nullable `crsSummaryText` and `crsSummaryVersion`. The
 
 `GET /v1/briefs/{recordId}` returns the active brief, its paragraphs, and its citations in one database statement. It reads public views only. Paragraph citation IDs preserve their order, and citation headlines come from the exact cited revisions. `PublishedBrief.ValidateContent` owns the shared content checks. Missing or invalid IDs and no active release return 404, following the existing bill-detail route. Tests: `BriefEndpointsTests.EndpointReturnsOrderedTextWithPinnedTargetHeadlinesAndRollbackRestoresAWithdrawnBrief` and `PublicApiBriefContentViewsTests`.
 
-
 ### Ingest
 
 `IngestWorker` runs `ReleaseIngest` when the service starts and then every 30 seconds. A failed run logs the error and waits for the next interval. A run that lasts longer than the interval starts the next run at once.
@@ -446,16 +445,16 @@ The shared corrections reader must stay undeployed until the production correcti
 - The ingest snapshot stays open while the index transaction waits for its advisory lock. The role ends a session idle in a transaction after 10 seconds. A longer wait fails that run, and the next run reads again.
 - The vote list filters the bill by type and number without an index on those columns. A plan reads every vote revision of the active release. This is fast at 1,600 votes. Add an index when the vote count grows.
 - One worker pulls. Two workers would pull the same pages. The unique report ID keeps the queue correct.
-- The pull address and token are set by hand in the worker environment. [R-24](../roadmap.md#later) sets them in the container configuration.
+- The pull address and token are set by hand in the worker environment.
 - The rail and the Review home page link the queue. The operational application sends no notice when a report arrives.
 - The per-client report limit lives in memory and resets when the service restarts.
 - There is no reporter identity. Abuse handling relies on Turnstile and the caps. A flood can fill the daily cap and close reports for the day.
 - A duplicate sent at the daily cap gets 503 like any other report.
 - The pull trusts the cursor of the token holder. A cursor above the highest sequence acknowledges reports that the puller never saw.
 - A search database restored from a backup keeps its epoch. Reports made after the backup are lost, and the puller can skip new reports that reuse the lost sequences.
-- The request log filter in `PublicApiApp` has no provider. A provider-specific `Logging` level, such as `Logging__Console__LogLevel__Default`, overrides it and logs the search text again. The [R-24](../roadmap.md#later) deploy must set none.
+- The request log filter in `PublicApiApp` has no provider. A provider-specific `Logging` level, such as `Logging__Console__LogLevel__Default`, overrides it and logs the search text again. Deployments must set none.
 - The About page says a search keeps nothing. That stays true only while the Caddy deploy keeps no access logs for search requests. The Caddyfile sets that; see [Web server](../operations.md#web-server).
-- The search API answers 200 for a withdrawn record in the pinned releases that hold it. A status 410 needs the ingest to read withdrawals and the API to change its status. This waits until after [R-24](../roadmap.md#later).
+- The search API answers 200 for a withdrawn record in the pinned releases that hold it. A status 410 needs the ingest to read withdrawals and the API to change its status.
 - Only the first full ingest is long, because it reads every record inside one transaction. Later ingests read only new revisions. Readers are not blocked, because they read committed rows.
 - The ingest refuses a release that it never stored and that is older than the newest stored release. This happens only if the service missed a release and the site rolls back to it.
 - One service runs per search database. Two replicas could move the active release back and forth when they read the views at different times.
@@ -464,6 +463,5 @@ The shared corrections reader must stay undeployed until the production correcti
 - A record that fails validation stays out of the index. Later releases try it again, because it is not stored.
 - The index keeps every revision of every release. Storage grows with published revisions. Review this with the retention rule of [publication](publication.md#limits-and-planned-work).
 - A snippet shows the start of the snippet text. A match later in that text still finds the record, but the snippet may not show it.
-- The `Dockerfile` target `search` builds the service image. [Container images](../operations.md#container-images) describes it. The cloud deployment is [R-24](../roadmap.md#later).
+- The `Dockerfile` target `search` builds the service image. [Container images](../operations.md#container-images) describes it.
 - The publisher still writes `release.json` as a private snapshot, because its own readers need it. Caddy does not serve it. Private snapshots remain while verification or recovery use them.
-- Public MCP is [R-25](../roadmap.md#later).

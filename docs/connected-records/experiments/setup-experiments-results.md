@@ -8,7 +8,7 @@ We ran all nine setup experiments from the [relationship pipeline](../pipeline.m
 |---|---|---|---|---|
 | 1 | Speaker controls (20 spans, 6 multi-speaker releases) | Complete | 14 of 20 spans (70%) are not host-office own words (6 co-lead third-party-hosted, 4 non-official quotes, 4 staff narrative). | Never relax the multi-speaker office-owner guard without quote-level speaker origin and third-party hosting labels. |
 | 2 | Frozen release export and offline bundle (D-22) | Complete | Release 1533 (`19,942` bills, `1,617` votes, `102` statements, `698` executive actions) exported twice with identical canonical SHA-256 `e6dc10c17251953ac56d882832874e6801de78ff12e668e4dcfbc56f418b1716`. | Use [requirements.lock](requirements.lock) and `--bundle` offline mode; keep binary bundles outside Git with `SHA256SUMS`. |
-| 3 | `RelationshipRevision` binding dry run | Complete | Identified 6 exact code gaps blocking lexical/semantic links, passage citations, vote roles, and `InsufficientEvidence` reopen. | Implement these 6 exact extensions privately in Pilot PR #1 without bumping `Publication.Contracts`. |
+| 3 | `RelationshipRevision` binding dry run | Complete | Identified 6 exact code gaps blocking lexical/semantic links, passage citations, vote roles, and `InsufficientEvidence` reopen. | See the [current bindings](../pipeline.md#connection-model). |
 | 4 | Full-corpus distractor retrieval (19,942 bills) | Complete | Flat `BM25+vote` drops from `4/4` on 6 bills to `2/4` (cutoff-respecting) and `1/4` (full 119th stress); raw BM25 scores overlap insufficient cases (`-14.87` to `-17.13` vs `-15.49`). | Use two-stage retrieval (bill anchoring first, then within-bill section retrieval) plus non-BM25 abstention features. |
 | 5 | Vote-role relabel (7 retrieval + 2 paired-vote cases) | Complete | 2 of 4 original `cases.json` gold links conflated `WholeBillPackage` (`roll146`) with provision evidence; `roll141` (`S.Amdt. 104`) is the actual `SpecificMotion` for SNAP sunset. | Enforce `TargetRole` on every pilot link and label `WholeBillPackage` and `NoIndividualCast` explicitly. |
 | 6 | Fixture casts (`reuse-issue-facts.sql`) and `LATERAL` | Complete | All 6 of 6 hand-typed casts and 3 of 3 SHA-256 digests matched live House Clerk XMLs (`roll084`, `roll085`, `roll104`). | Keep `reuse-issue-facts.sql` as a verified fixture and keep correlated `LATERAL` SQL as the graph query layer. |
@@ -52,27 +52,9 @@ Counting a balanced 20-span slice (6 host quotes, 6 co-lead quotes, 4 non-offici
 
 ## 3. `RelationshipRevision` binding dry run
 
-We mapped all 7 trial cases in [cases.json](evidence-trials/cases.json) against `src/CivicLens.Core/Relationships/RelationshipRevision.cs`, `RelationshipMatchBasis.cs`, `src/CivicLens.Application/Review/ReviewReasons.cs`, and `src/CivicLens.Infrastructure/Relationships/RelationshipStaleness.cs`:
-
-| Trial case | What must be bound | Blocked today by |
-|---|---|---|
-| `immigration amendment` (S. 5 sec 2 + `roll3`) | `OfficeNarrative` speaker origin, `119s5es/2` passage span, `SpecificMotion` role, lexical match without literal bill number inside quote | `RelationshipMatchBasis` only allows `{BillNumber, BillTitle}`; `ValidateSpans()` requires `StatementQuote.Covers(Match.Span)`; no `TargetPassageSpan`, `TargetRole`, or `SpeakerOrigin`. |
-| `projected safety` (Riley family) | `QuotedThirdParty` speaker origin + `InsufficientEvidence` rejection with conditional reopen | `ReviewReasons.For(Relationship)` only allows `[NotRelated, Duplicate]`; `RelationshipStaleness` never reopens `Rejected` rows. |
-| `platform deadline` (Rep. Dean in Klobuchar release + `roll104`) | Third-party-hosted `MemberOwnWords`, `119s146es/3` passage span, `WholeBillPackage` / `Suspension` role on House `roll104` (plus `NoIndividualCast` for Senate) | No `TargetPassageSpan`, no `TargetRole`, no third-party hosting metadata; `ValidateSpans()` fails when quote omits `"S. 146"`. |
-| `victim experience` (Sen. Cruz in Klobuchar release) | Third-party-hosted `MemberOwnWords` + `InsufficientEvidence` (outcome claim + Senate unanimous consent `NoIndividualCast`) | No `InsufficientEvidence` reason code or conditional reopen; no `candidate_set_digest` / `as_of_utc` decision context. |
-| `SNAP transfer, sunset` (`118hr3746eh/311` + `roll141`) | Two typed edges sharing one `StatementQuote` span (`Statement -> Action` with passage span + `Statement -> Vote` with `SpecificMotion` on `roll141`), lexical match | `ValidateSpans()` blocks lexical match; no `TargetPassageSpan`; no `TargetRole`. |
-| `SNAP transfer, exempt groups` (`118hr3746eh/311` + `roll146`) | Passage span + `WholeBillPackage` role warning on debt-ceiling omnibus `roll146` | No `TargetPassageSpan`; no `TargetRole` to prevent package-vote conflation. |
-| `SNAP transfer, enrollment` (Fetterman question) | `InsufficientEvidence` rejection with `candidate_set_digest`, `retrieval_method_version`, and `as_of_utc` | Missing `ReviewReasonCode.InsufficientEvidence`, missing reopen rule, missing decision context columns. |
-
-**Exact 6-item implementation specification for Pilot PR #1 (private only, zero `Publication.Contracts` changes per D-20):**
-1. Extend `RelationshipMatchBasis` with `OfficialCitation`, `LexicalMatch`, and `SemanticMatch` (keeping `BillNumber` and `BillTitle`).
-2. Relax `RelationshipRevision.ValidateSpans()` so `Match.Span` is required to fall inside `StatementQuote` only for `BillNumber` and `BillTitle`, while `LexicalMatch` / `SemanticMatch` / `OfficialCitation` validate a bounded `StatementQuote` directly.
-3. Add optional `TargetPassageSpan` (`SourceSpan?`, precedent `ActionTextCitation`) and required `TargetRole` (`SpecificMotion`, `WholeBillPackage`, `Procedural`, `NoIndividualCast`, `BillEditionSponsorship`) plus `SpeakerOrigin` (`MemberOwnWords`, `OfficeNarrative`, `QuotedThirdParty`) to `RelationshipRevision`.
-4. Add `ReviewReasonCode.InsufficientEvidence` to `ReviewReasons.For(PublishedRecordKind.Relationship)`.
-5. Update `RelationshipStaleness.ReadStalePairIdsSql` so `Rejected` drafts reopen **only** when the latest rejection reason is `InsufficientEvidence` and either the input fingerprint or `as_of_utc` cutoff changes.
-6. Persist `candidate_set_digest`, `retrieval_method_version`, and `as_of_utc` on the relationship analysis run / decision context, and bind `SponsoredOn` bill editions separately when sponsorship edges enter scope.
-
----
+The seven development cases exposed gaps in speaker attribution, passage references, vote roles and rejection handling.
+[Relationship drafting](../../architecture/statements.md#relationship-drafting) describes the fields in use.
+The [private pilot](../pipeline.md#connection-model) records its results in files.
 
 ## 4. Full-corpus distractor retrieval check
 

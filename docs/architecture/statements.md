@@ -33,7 +33,7 @@ The statements feature finds articles that may hold an official's statement and 
 - A person edit after a code approval is a new revision that waits for a person.
 - A gate label holds the tracked issue IDs and the `namesBillOrVote` answer of one release. It holds no quote, policy area, or pass verdict. The gate rule derives a pass from a label, so the rule keeps one owner.
 - Labels are append-only rows, like revisions. The newest human row of a candidate is the label of record. A model row never replaces it.
-- Code assigns about 30 percent of releases to a held-out set by a hash of the candidate ID. The set is the test set of the gate benchmark ([D-13](../roadmap.md#pending-decisions)). A held-out release never gets a model label.
+- Code assigns about 30 percent of releases to a held-out set by a hash of the candidate ID. The set is the test set of the gate benchmark. A held-out release never gets a model label.
 - Only the owner labels releases and exports labels. `GateLabelEditor` does not extend `ReviewRecordPage`, because that base class serves revisions and decisions and a label has neither.
 - Vendor rule: only public press release text, gate labels, and published releases may go to Cloudflare. Never send review notes, reviewer identity, or credentials. Encrypted backups are the one exception, as [host](host.md#decisions) states.
 - A statement whose current revision is a model revision gets a new revision when its task, prompt, or schema version is old. This follows the action and vote path. A model revision of a short release is stale too, so its redraft writes the source text with no model call. The worker builds the next revision number from the evidence. The settlement appends the revision under the review lock only when that number follows the current revision. A person save, decision, or approval that came first makes the append fail. The worker then keeps the run as `DraftDiscarded`. See [statement redraft](#statement-redraft).
@@ -196,7 +196,7 @@ The gate runs only with a daily limit, an API key, and the issue file. A limit w
 
 The adapter marks the end of the system prompt with an ephemeral `cache_control` breakpoint (5-minute TTL). The JSON schema holds only the ID enums of the active issues and the policy areas. Two articles with the same active issue set therefore get a byte-identical system prompt and schema. A change to the schema clears the cache. Each run records cache read and cache write tokens, and both count toward the charge. A golden test pins the system prompt, the schema, and one input hash to the prompt and schema versions.
 
-**Output.** Structured outputs fix these fields: `trackedIssues` (each with `id`, `quote`, `confidence`), `policyAreas` (each with `id`, `confidence`), `namesBillOrVote`, and a `confidence` for the whole answer. `namesBillOrVote` is true when the release reports a speaker action on a specific bill, resolution, or recorded vote. The actions are to introduce, cosponsor, vote, or state a position. The run output keeps the answer. It can label examples for a later benchmark ([D-13](../roadmap.md#pending-decisions)). There is no free-text reason.
+**Output.** Structured outputs fix these fields: `trackedIssues` (each with `id`, `quote`, `confidence`), `policyAreas` (each with `id`, `confidence`), `namesBillOrVote`, and a `confidence` for the whole answer. `namesBillOrVote` is true when the release reports a speaker action on a specific bill, resolution, or recorded vote. The actions are to introduce, cosponsor, vote, or state a position. The run output keeps the answer. It can label examples for a later benchmark. There is no free-text reason.
 
 Code rejects an unlisted ID, a repeated ID, and a confidence that is not finite or is outside 0 to 1. It rejects a quote that is empty, longer than 2,000 characters, missing, or ambiguous, or that splits a character. A quote must occur exactly once in the extraction text. Code then computes the UTF-16 offsets and checks them with `DocumentTextSpan`. Code never repairs an answer.
 
@@ -405,7 +405,7 @@ The list drops a repeated (start, length) pair and a span longer than `MaximumQu
 
 ### Gate labels
 
-A gate label is the answer a person gives for one release. It lists the tracked issues that the release speaks to. It also says whether the release names a bill or a recorded vote. The labels measure the gate and the models that may replace it ([D-13](../roadmap.md#pending-decisions)).
+A gate label is the answer a person gives for one release. It lists the tracked issues that the release speaks to. It also says whether the release names a bill or a recorded vote. The labels measure the gate and the models that may replace it.
 
 **Store.** `PostgresGateLabelStore` adds one row for each save. A row holds the candidate ID, the extraction ID of the saved text, the author, the optional run ID, and the label JSON. The extraction ID must be the extraction of the candidate. `GetAsync` returns the saved text, the newest human label, and the newest model label.
 
@@ -615,7 +615,7 @@ The gate and drafting run on the shared owners in [analysis](analysis.md#code-ma
 - The date in the metadata file is the introduced date, but the title is the title at export time. A title changed after the cutoff can still match.
 - The parity fixture has no case over title text. A title case needs a new generator run.
 - An approved link whose cited record changed shows only in its editor. No queue row names it until the planned citation rows land. The ready list leaves out such an unpublished link, and a publish by ID refuses it. A release that already holds it keeps it until a person withdraws it. An approved link that no longer matches does show to the owner in the Needs a person queue; see [review](review.md#needs-a-person-queue).
-- The R-63 pilot has four steps for statements too; see [roadmap](../roadmap.md). Steps 1 to 3 are done in code: both write paths write the columns and `revision_json`. The runbook is in [operations](../operations.md#statement-revision-backfill). Step 3 stays open until production runs this code. Step 4 drops the JSON. It needs a migration and a change of `StatementRevisionRows.Create`.
+- The statement revision migration has four steps. Steps 1 to 3 are done in code: both write paths write the columns and `revision_json`. The runbook is in [operations](../operations.md#statement-revision-backfill). Step 3 stays open until production runs this code. Step 4 drops the JSON. It needs a migration and a change of `StatementRevisionRows.Create`.
 - The bill numbers of a revision have no count or length bound. `BillNumberFinder.Find` returns every distinct number in the article text, so one article can give more than 32 numbers. A number has at most 16 characters. A bound needs a decision on what the finder does with the extra numbers.
 - Actions are in [actions](actions.md). Weekly briefs are in [briefs](briefs.md).
 - A statement that a model drafted before the short release rule keeps its AI summary until a stale redraft runs. A draft with a person decision keeps its AI summary. See [statement redraft](#statement-redraft).
@@ -623,14 +623,13 @@ The gate and drafting run on the shared owners in [analysis](analysis.md#code-ma
 - A short release has no date and no other speakers, because only the model reads them. Its page says "Date not stated".
 - The attribution rule of a short release is strict. A title with a period, such as "Sen. Warren", stops the clause, so a person approves that release. Another person with the same last name can pass the rule. That happens only when the clause names no other given name, such as "said Senator Scott".
 - Two parallel preparations of one source can deadlock when their feed items have an equal `pubDate` and swap order. Postgres aborts one transaction, the worker retries it, and no data is lost. The insert order stays as it is.
-- Planned in [Connected Records phase 1](../connected-records/claims.md#proposed-relational-design): structured claim extraction from statements.
+- The [private pilot](../connected-records/claims.md#proposed-relational-design) keeps claim labels in files. It does not create operational records.
 - A feed item source still admits page jobs for the same links. A page that returns 403 fails and adds nothing. A page that works adds nothing when the feed text came first.
 - The feed parser reads RSS 2.0 only. It uses the first `link` element of an item and ignores `xml:base` and the charset of the HTTP header. An Atom feed blocks the job with `feedStatementTextInvalid`.
 - `FeedStatementExtractions` converts the HTML of every item before the store skips links that already have a candidate. The application layer has no list of known links, and a new read for it would cost more than the conversion. The `maxCandidates` limit bounds the work.
 - An item that the feed later edits keeps its first text. A later edit is not a new statement.
-- Planned after the first deploy ([R-38](../roadmap.md#later)): find the same or nearly the same sentences in releases from different offices. It shows coordinated messaging and who used the words first.
 - The bill or vote answer of the model is unmeasured. The `passed-bill-or-vote` and `passed-bill-number` counts show how often each path fires. The bill number rule finds only the forms that `BillNumberFinder` accepts.
-- The gate labels are the first part of D-13. The model pre-label, the model comparison, and the fine-tuning are planned. A model label needs `GateLabelEntry` with the `Analysis` kind and the ID of a run in `statement_analysis_runs`.
+- The gate labels support a separate benchmark. A model label needs `GateLabelEntry` with the `Analysis` kind and the ID of a run in `statement_analysis_runs`.
 - The label page offers every tracked issue of the issue file. It does not hide an issue that was inactive on the capture date.
 - The label queue reads every unlabeled candidate (ID, source, and URL) on each list load and each save, because code computes the split. Revisit this if labeling moves to a large set.
 - Two labels with equal timestamps fall back to label ID order. This is acceptable for a single owner.
@@ -639,11 +638,10 @@ The gate and drafting run on the shared owners in [analysis](analysis.md#code-ma
 - A label save has no idempotency key. A double submit adds two equal rows, and the newest is the label of record.
 - The export path check compares full paths. It does not resolve symbolic links.
 - The split is a hash, so the held-out share is near 30 percent but not exact.
-- [D-13](../roadmap.md#pending-decisions) starts its hand labels from 48 gated candidates of 30 House press feeds. The gate dropped 25 of them, mostly grants and events.
-- The R-63 pilot has four steps for relationship revisions too; see [roadmap](../roadmap.md). Steps 1 to 3 are done in code: both write paths write the columns and `revision_json`. The runbook is in [operations](../operations.md#relationship-revision-backfill). Step 3 stays open until production runs this code. Step 4 drops the JSON. It needs a migration and a change of `RelationshipDraftRows.NewRevision`. A skipped revision stays legacy, and every run examines it again. Fix the cause first.
+- The relationship revision migration has four steps. Steps 1 to 3 are done in code: both write paths write the columns and `revision_json`. The runbook is in [operations](../operations.md#relationship-revision-backfill). Step 3 stays open until production runs this code. Step 4 drops the JSON. It needs a migration and a change of `RelationshipDraftRows.NewRevision`. A skipped revision stays legacy, and every run examines it again. Fix the cause first.
 - A relationship revision has no foreign key from `target_fact_id` to a fact row of its target. The action and vote facts have no ID key yet.
 - A relationship that is flagged "no longer matches" can still publish. The flag shows in review.
-- Planned in [Connected Records plane 2](../connected-records/pipeline.md#four-data-planes): code lists the bills and votes of the official in a date window. This waits for a measurement of the releases that title matching leaves unmatched. The model picks one or none. Code checks the quoted span, and a person approves the pair.
+- A wider search could list the bills and votes of the official in a date window. This waits for a measurement of the releases that title matching leaves unmatched. The model picks one or none. Code checks the quoted span, and a person approves the pair.
 - `BillNumberFinder` finds a bare number only. A number that names its Congress, such as "H.R. 1234 of the 118th Congress", takes the Congress of the statement date.
 - A pair for an action needs a sponsorship by a speaker. A statement about a bill that the speaker did not sponsor pairs only with a vote that the speaker cast.
 - A vote pairs by bill number only. A title match never reaches a vote, because a vote has no saved title.
