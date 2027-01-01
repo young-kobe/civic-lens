@@ -1592,7 +1592,14 @@ No Terraform manages these steps. Check each one by hand.
 
 ### Backups
 
-A nightly systemd timer runs `deploy/scripts/backup.sh`. The script takes a lock, so two runs cannot overlap. It dumps the operational database with `pg_dump --format=custom` inside the Postgres container. Then it runs restic from the pinned official image. It backs up the dump, `config/`, `captures/`, and `releases/`, in one snapshot. Then it keeps 7 daily, 4 weekly, and 6 monthly snapshots and prunes the rest. Last, it writes the time to `backup/last-success`, which [Go-live checks](#go-live-checks) reads. Restic encrypts the data before it leaves the machine. The repository is a Cloudflare R2 bucket.
+A nightly systemd timer runs `deploy/scripts/backup.sh` under a lock. A missed run can start at boot during database recovery.
+The script checks Postgres health every five seconds for up to two minutes.
+If Postgres stays unavailable, the run fails and keeps the previous dump and success time.
+
+The script runs `pg_dump --format=custom` in the Postgres container.
+The pinned restic image encrypts the dump, `config/`, `captures/` and `releases/` in one snapshot before upload to Cloudflare R2.
+It keeps 7 daily, 4 weekly and 6 monthly snapshots and prunes the rest.
+The script then writes `backup/last-success` for [Go-live checks](#go-live-checks).
 
 The About page says a backup can keep a closed reader report for up to 6 months after its deletion. If you change `--keep-monthly`, change the page too. A backup outage of several weeks can also break that claim, because the prune does not run.
 

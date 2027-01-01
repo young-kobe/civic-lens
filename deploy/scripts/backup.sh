@@ -15,6 +15,17 @@ if ! flock --nonblock 9; then
   exit 1
 fi
 
+# A missed timer can run at boot while Postgres is still recovering.
+for ((remaining = 24; ; remaining--)); do
+  health=$(compose ps --format '{{.Health}}' postgres)
+  [[ $health == healthy ]] && break
+  if ((remaining == 0)); then
+    echo "Postgres is not healthy. No backup was taken." >&2
+    exit 1
+  fi
+  sleep 5
+done
+
 dump="$backup_directory/operational.dump"
 trap 'rm -f "$dump.partial"' EXIT
 
