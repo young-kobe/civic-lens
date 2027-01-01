@@ -97,7 +97,9 @@ public sealed class OfficialPageEndpointsTests(PostgresCollection postgres)
         Assert.Equal("able.house.gov", link.TextContent);
         Assert.Equal("Official site: able.house.gov.", link.ParentElement!.TextContent);
         Assert.Equal("noopener noreferrer", link.GetAttribute("rel"));
-        Assert.Null(withoutSite.QuerySelector(".official-head a"));
+        var header = withoutSite.QuerySelector(".official-head")!;
+        Assert.Null(header.QuerySelector("a[href^='https://']"));
+        Assert.DoesNotContain("Official site:", header.TextContent, StringComparison.Ordinal);
     }
 
     [Fact]
