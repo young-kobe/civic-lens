@@ -11,6 +11,6 @@ public static class HomeEndpoints
     {
         var v1 = routes.MapGroup("/v1");
         v1.MapGet("/home", (HomeStore home, CancellationToken cancellationToken) => ApiResults.GuardAsync(async () =>
-            await home.ReadAsync(cancellationToken) is { } answer ? ApiResults.Json(answer) : ApiResults.NoRelease()));
+            await home.ReadAsync(includeExecutiveActions: true, cancellationToken) is { } answer ? ApiResults.Json(answer) : ApiResults.NoRelease()));
     }
 }

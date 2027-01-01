@@ -3,16 +3,11 @@ using System.Net;
 using System.Text.Json;
 using CivicLens.Application.Publication;
 using CivicLens.Publication.Contracts;
-using CivicLens.PublicApi.Boards;
 using CivicLens.PublicApi.Home;
-using CivicLens.PublicApi.PartyAgreement;
-using CivicLens.PublicApi.Records;
-using CivicLens.PublicApi.Votes;
 using CivicLens.Tests.Fixtures;
 using CivicLens.Tests.Infrastructure.Collection;
 using CivicLens.Tests.PublicApi.Bills;
 using CivicLens.Tests.PublicApi.Votes;
-using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 
 namespace CivicLens.Tests.PublicApi.Home;
@@ -31,8 +26,7 @@ public sealed class HomeEndpointsTests(PostgresCollection postgres)
         if (links.Length > 0) await ViewsSeed.LinkVoteBillsAsync(database, 1, links);
     }
 
-    private static HomePageReader HomeReader(NpgsqlDataSource dataSource) => new(new HomeStore(dataSource), new VotePageReader(new VoteStore(dataSource), new CorrectionHistoryStore(dataSource), dataSource),
-        new BoardsPageReader(new BoardStore(dataSource, new PartyAgreementStore(dataSource))), null, NullLogger<HomePageReader>.Instance);
+    private static HomePageReader HomeReader(NpgsqlDataSource dataSource) => new(new HomeStore(dataSource), null);
 
     private async Task<ApiHost> StartAsync(SeededVote[] votes, SeededBill[]? bills = null, SeededBrief[]? briefs = null, SeededExecutiveAction[]? executiveActions = null)
     {
@@ -84,7 +78,7 @@ public sealed class HomeEndpointsTests(PostgresCollection postgres)
         await ViewsSeed.ExecuteAsync(host.OperationalDatabase, "UPDATE publication_releases SET is_active = false");
         await using var dataSource = NpgsqlDataSource.Create(host.Options.PublicViewsDatabase!);
 
-        Assert.Null(await new HomeStore(dataSource).ReadAsync(CancellationToken.None));
+        Assert.Null(await new HomeStore(dataSource).ReadAsync(includeExecutiveActions: true, CancellationToken.None));
     }
 
     [Fact]
@@ -119,19 +113,10 @@ public sealed class HomeEndpointsTests(PostgresCollection postgres)
         Assert.Equal(new SeededBrief('x', "2026-05-25").RecordId, answer.GetProperty("brief").GetProperty("recordId").GetString()!);
 
         await using var dataSource = NpgsqlDataSource.Create(host.Options.PublicViewsDatabase!);
-        var page = await HomeReader(dataSource).ReadAsync(CancellationToken.None);
-        Assert.NotNull(page);
-        Assert.Equal(2, page.ExecutiveActions.Length);
-        var pageOrder = Assert.Single(page.ExecutiveActions, group => group.Kind == PublishedExecutiveActionKind.ExecutiveOrder);
-        Assert.Equal(3, pageOrder.Count);
-        Assert.Equal(actions[0].RecordId, pageOrder.NewestRecordId);
-        Assert.Equal("Pinned active title", pageOrder.NewestTitle);
-        Assert.Equal(new DateOnly(2026, 5, 20), pageOrder.NewestSignedOn);
-        Assert.Equal(new DateOnly(2026, 5, 19), pageOrder.OldestSignedOn);
-        var pageProclamation = Assert.Single(page.ExecutiveActions, group => group.Kind == PublishedExecutiveActionKind.Proclamation);
-        Assert.Equal(1, pageProclamation.Count);
-        Assert.Equal(actions[3].RecordId, pageProclamation.NewestRecordId);
-        Assert.DoesNotContain(page.ExecutiveActions, group => group.NewestRecordId == actions[4].RecordId);
+        var highlights = await new HomeStore(dataSource).ReadAsync(includeExecutiveActions: false, CancellationToken.None);
+        Assert.NotNull(highlights);
+        Assert.Empty(highlights.ExecutiveActions);
+        Assert.Equal(votes[2].RecordId, highlights.FeaturedVote?.RecordId);
 
         await ViewsSeed.ActivateReleaseAsync(host.OperationalDatabase, 2, Published.AddDays(1));
         var next = await GetAsync(host);

@@ -34,24 +34,26 @@ public sealed class PublicNavigationTests
         }
     }
 
-    [Fact]
-    public async Task TheHeaderAndTheMenuSheetLinkEachSectionInTheMockupOrderWithStatementsAndThenANarrowOnlySearchAndNoLinkForTheOldAllRecordsList()
+    [Theory]
+    [InlineData(PublicSection.Boards, "Compare parties", "boards.html")]
+    [InlineData(PublicSection.ExecutiveActions, "Executive actions", "executive-actions.html")]
+    public async Task SecondarySectionsKeepTheirRootedLinksAndCurrentPageInTheFooter(PublicSection section, string label, string path)
     {
-        var page = await RenderAsync(section: PublicSection.Boards, title: "Compare the parties", canonicalPath: PublicationProtocol.BoardsPagePath);
+        var page = await RenderAsync(section, label, path);
 
-        foreach (var nav in new[] { page.QuerySelector(".public-nav")!, page.QuerySelector(".public-menu-nav")! })
+        foreach (var nav in page.QuerySelectorAll("header nav"))
         {
-            Assert.Equal(["Officials", "Issues", "Votes", "Bills", "Statements", "Executive actions", "Compare parties", "Search"], nav.QuerySelectorAll("a").Select(link => link.TextContent));
             Assert.Equal(
-                [Root + PublicationProtocol.OfficialsPagePath, Root + PublicationProtocol.FacetsPath, Root + "votes.html", Root + "bills.html", Root + "statements.html",
-                 Root + "executive-actions.html", Root + "boards.html", Root + "search.html"],
+                [Root + PublicationProtocol.OfficialsPagePath, Root + PublicationProtocol.FacetsPath, Root + "statements.html",
+                 Root + "bills.html", Root + "votes.html", Root + "search.html"],
                 nav.QuerySelectorAll("a").Select(link => link.GetAttribute("href")));
-            Assert.DoesNotContain(nav.QuerySelectorAll("a"), link => link.GetAttribute("href")!.Contains("all.html"));
-            Assert.Equal("Compare parties", Assert.Single(nav.QuerySelectorAll("[aria-current=page]")).TextContent);
+            Assert.Null(nav.QuerySelector("[aria-current]"));
             Assert.Equal("Search", Assert.Single(nav.QuerySelectorAll("a[data-narrow-only]")).TextContent);
         }
+        var current = Assert.Single(page.QuerySelectorAll("footer [aria-current=page]"));
+        Assert.Equal(Root + path, current.GetAttribute("href"));
+        Assert.Equal(label, current.TextContent);
         Assert.Empty(page.QuerySelectorAll(".public-footer [data-narrow-only]"));
-        Assert.Equal(["Home"], page.QuerySelectorAll("main nav[aria-label=Breadcrumb] a").Select(link => link.TextContent));
     }
 
     [Fact]

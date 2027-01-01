@@ -93,9 +93,12 @@ public sealed class ServerErrorPageFilterTests : IAsyncDisposable
     [InlineData("issues/taxes.html", "Issues")]
     [InlineData("votes.html", "Votes")]
     [InlineData("boards.html", "Compare parties")]
+    [InlineData("executive-actions.html", "Executive actions")]
+    [InlineData("report.html", null)]
+    [InlineData("method.html", null)]
     [InlineData("records/abc.html", null)]
     [InlineData("index.html", null)]
     [InlineData("officialsx.html", null)]
-    public void TheSectionOfAPathIsTheHeaderLinkOfThePageOrOfTheFolderThatHoldsIt(string path, string? section) =>
+    public void TheSectionOfAPathLinksThePageOrFolderEvenWhenItsLinkIsInTheFooter(string path, string? section) =>
         Assert.Equal(section, PublicSections.SectionOf(path)?.Text);
 }

@@ -28,11 +28,6 @@ public sealed class ServerPageResponder(ActiveReleaseReader releases, PageCache 
         IReadOnlyDictionary<string, object?> parameters, CancellationToken cancellationToken) where TComponent : IComponent =>
         RespondAsync<TComponent>(context, statusCode, releaseNumber, () => Task.FromResult(parameters), null, cancellationToken);
 
-    /// <summary>For a page that already holds its release number and whose costly reads belong after the 304 check, such as Home. The parameters are read only when the page renders.</summary>
-    public Task<IResult> RespondAsync<TComponent>(HttpContext context, int statusCode, int releaseNumber,
-        Func<Task<IReadOnlyDictionary<string, object?>>> parameters, CancellationToken cancellationToken) where TComponent : IComponent =>
-        RespondAsync<TComponent>(context, statusCode, releaseNumber, parameters, null, cancellationToken);
-
     private async Task<IResult> RespondAsync<TComponent>(HttpContext context, int statusCode, int releaseNumber,
         Func<Task<IReadOnlyDictionary<string, object?>>> parameters, ReleaseFreshness? read, CancellationToken cancellationToken) where TComponent : IComponent
     {

@@ -2,15 +2,15 @@
 
 <PublicPage Section="null" CanonicalPath="" Title="Civic Lens" Description="Civic Lens collects what officials say and do, with the sources and the exact text that each record cites." RootPath="@RootPath">
     <Hero>
-        <div class="home-hero home-preview-hero">
+        <div class="home-hero">
             <div class="home-intro">
                 <h1>See what your members of Congress said and did.</h1>
-                <p class="home-lead">See how your representative and senators voted and which bills they introduced. Each fact links to its official source.</p>
+                <p class="home-lead">Read a statement, check the bill and see how your members voted. Each record links to its source.</p>
                 @if (BrowserApiUrl is not null)
                 {
                     <ZipLookupForm BrowserApiUrl="@BrowserApiUrl" RootPath="@RootPath" InputId="@ZipInputId" />
                 }
-                <p class="home-browse">Or <a href="@(RootPath + PublicationProtocol.OfficialsPagePath)">browse all officials</a></p>
+                <p class="home-browse">You can also <a href="@(RootPath + PublicationProtocol.OfficialsPagePath)">browse all officials</a> or <a href="@(RootPath + PublicationProtocol.ListPagePath(PublishedRecordKind.Statement))">read statements</a>.</p>
             </div>
             @if (Data.FeaturedVote is { } featured)
             {
@@ -30,22 +30,6 @@
                     @if (featured.Yea is { } yea && featured.Nay is { } nay)
                     {
                         <p class="record-counts"><span><b>@yea</b> Yes</span><span><b>@nay</b> No</span></p>
-                    }
-                    @if (featuredMap is not null)
-                    {
-                        <div class="home-featured-map">
-                            <VoteMap Data="featuredMap" RollCall="Data.FeaturedVoteDetail!.RollCall" RootPath="@RootPath" Compact="true" />
-                            <a class="home-featured-map-link" href="@(RootPath + PublicationProtocol.VoteMapPagePath(featured.RecordId))">@VoteMapWords.OpenFullMap</a>
-                        </div>
-                    }
-                    @if (featuredParties.Count > 0)
-                    {
-                        <div class="home-featured-parties">
-                            @for (var index = 0; index < featuredParties.Count; index++)
-                            {
-                                <PartyBar Id="@($"home-party-{index}")" Data="featuredParties[index]" />
-                            }
-                        </div>
                     }
                     @if (featured.TextOrigin == PublishedTextOrigin.Model)
                     {
@@ -100,10 +84,16 @@
                     <AiLabel Text="@brief.Label" Origin="brief.TextOrigin" Look="AiLabelLook.Chip" />
                 </p>
             }
+            @if (Data.Issues.Length > 0)
+            {
+                <section class="home-issues" aria-labelledby="home-issues-title">
+                    <h2 id="home-issues-title">Start with an issue</h2>
+                    <IssueTileList Issues="Data.Issues" RootPath="@RootPath" />
+                </section>
+            }
             @if (Data.Votes.Length > 0)
             {
-                <section class="home-preview-section home-votes" aria-labelledby="home-recent-title">
-                    <p class="home-eyebrow">Latest votes in Congress</p>
+                <section class="home-votes" aria-labelledby="home-recent-title">
                     <h2 id="home-recent-title">@(Data.Votes.Length == FourVotes ? "Four recent " : "Recent ")<Term Key="substantive-vote">substantive</Term> votes</h2>
                     @if (Data.Votes.Length == FourVotes && Data.Votes.All(vote => vote.Totals is not null))
                     {
@@ -131,77 +121,9 @@
                     </ul>
                 </section>
             }
-            @if (Data.Issues.Length > 0)
-            {
-                <section class="home-issues" aria-labelledby="home-issues-title">
-                    <h2 id="home-issues-title">Start with an issue</h2>
-                    <IssueTileList Issues="Data.Issues" RootPath="@RootPath" />
-                </section>
-            }
-            @if (breakers.Count > 0 || delegates.Count > 0)
-            {
-                <section class="home-breakers" aria-labelledby="home-breakers-title">
-                    <h2 id="home-breakers-title">Who broke from their party most</h2>
-                    @if (breakers.Count > 0)
-                    {
-                        <p class="home-section-lede">Each name below is the member in one chamber and party who voted against most of their own party on <Term Key="split-vote">split vote</Term> most often@(sharedCongress is { } congress ? $" in the {CongressCalendar.Ordinal(congress)} Congress" : ""). A member needs at least @OfficialBoardPage.MinimumSplitVotes split votes cast to count.</p>
-                        <ul class="home-breaker-list" role="list">
-                            @foreach (var card in breakers)
-                            {
-                                <li class="home-breaker-card">
-                                    <a class="home-breaker-name" href="@(RootPath + card.Row.PagePath)">@card.Row.Name</a>
-                                    <p class="muted small">@PublishedPartyNames.PartyOf(card.Panel.Chamber, card.Panel.Party)</p>
-                                    <span class="home-breaker-figure">@card.Row.Breaks of @card.Row.Cast</span>
-                                    <p class="muted small">split votes cast against most @PublishedPartyNames.Members(card.Panel.Party)@(sharedCongress is null ? $", {CongressCalendar.Ordinal(card.Panel.Congress!.Value)} Congress" : "")</p>
-                                </li>
-                            }
-                        </ul>
-                    }
-                    @if (delegates.Count > 0)
-                    {
-                        <div class="board-delegates">
-                            <h3>@BoardWords.DelegatesTitle</h3>
-                            <p class="small muted">@BoardWords.DelegatesNote</p>
-                            <ul class="list-rows" role="list">
-                                @foreach (var card in delegates)
-                                {
-                                    <BoardRow Row="card.Row" Chamber="card.Panel.Chamber" Party="@card.Panel.Party" RootPath="@RootPath" Congress="@(sharedCongress is null ? card.Panel.Congress : null)" />
-                                }
-                            </ul>
-                        </div>
-                    }
-                    <p class="small home-breakers-more">A vote against the party is not a mistake. <a href="@(RootPath + PublicationProtocol.MethodPagePath)">How we choose these members</a> | <a href="@(RootPath + PublicationProtocol.BoardsPagePath)">See all four party boards</a></p>
-                </section>
-            }
-            @if (Data.ExecutiveActions.Length > 0)
-            {
-                <section class="home-executive" aria-labelledby="home-executive-title">
-                    <h2 id="home-executive-title">Latest executive actions</h2>
-                    <ul class="record-rows" role="list">
-                        @foreach (var action in Data.ExecutiveActions)
-                        {
-                            <PublicRecordRow Icon="IconName.ExecutiveAction" IconClass="record-row-icon-exec" Href="@(RootPath + PublicationProtocol.RecordPagePath(action.NewestRecordId))" Headline="@action.NewestTitle"
-                                             MetaParts="@([PublishedRecordLabels.ExecutiveActionKind(action.Kind), ExecutiveActionWords.HomeGroupCount(action), $"Signed {action.NewestSignedOn:d MMM yyyy}"])" />
-                        }
-                    </ul>
-                </section>
-            }
             <section class="home-method" aria-labelledby="home-method-title">
                 <h2 id="home-method-title">How Civic Lens works</h2>
-                <ol class="home-method-steps" role="list">
-                    <li>
-                        <h3>1. We collect official records</h3>
-                        <p>Roll call votes, bills, executive notices and public statements, each from its official source.</p>
-                    </li>
-                    <li>
-                        <h3>2. Code checks the facts</h3>
-                        <p>Code checks counts, results, dates and quotes against the source. A model never approves a record.</p>
-                    </li>
-                    <li>
-                        <h3>3. AI text is labeled</h3>
-                        <p>Where a model drafts plain words, the page says so, and the official source stays one click away. <a href="@(RootPath + PublicSections.Method.Path)">@PublicSections.Method.Text</a></p>
-                    </li>
-                </ol>
+                <p>We check facts and quotes against official sources. We label AI text. A person reviews each link between a statement and a vote. <a href="@(RootPath + PublicSections.Method.Path)">@PublicSections.Method.Text</a></p>
             </section>
         </div>
     </ChildContent>
@@ -210,36 +132,7 @@
 @code {
     private const int FourVotes = 4;
     private const string ZipInputId = "zip-code";
-    private VoteMapData? featuredMap;
-    private IReadOnlyList<PartyBarData> featuredParties = [];
-    private IReadOnlyList<(BoardPanelData Panel, BoardRowData Row)> breakers = [];
-    private IReadOnlyList<(BoardPanelData Panel, BoardRowData Row)> delegates = [];
-    private int? sharedCongress;
-
     [Parameter, EditorRequired] public HomePageData Data { get; set; } = default!;
     [Parameter, EditorRequired] public string RootPath { get; set; } = string.Empty;
     [Parameter] public string? BrowserApiUrl { get; set; }
-
-    /// <summary>The map and the party bars come from the page data of the featured vote. Each card of the break board is the first voting member of one board.
-    /// The delegate list under the cards holds the first delegate or resident commissioner of each board that ranks one, so a delegate never takes a card.
-    /// The lede names the Congress when every card and delegate row keeps the same one. Otherwise each card and delegate row names its own.</summary>
-    protected override void OnParametersSet()
-    {
-        featuredMap = Data.FeaturedVoteDetail is { } detail ? VoteMapData.Of(detail) : null;
-        featuredParties = Data.FeaturedVoteDetail is { } vote ? VotePageView.PartyBars(vote) : [];
-        breakers = [.. Data.Boards.Where(panel => panel.Congress is not null && panel.Rows.Count > 0).Select(panel => (panel, panel.Rows[0]))];
-        delegates = [.. Data.Boards.Where(panel => panel.Congress is not null && panel.Delegates.Count > 0).Select(panel => (panel, panel.Delegates[0]))];
-        sharedCongress = SharedCongress();
-    }
-
-    /// <summary>The Congress that every card and every delegate row keeps, or null. Only the lede names it, so without cards each delegate row names its own.</summary>
-    private int? SharedCongress()
-    {
-        if (breakers.Count == 0)
-        {
-            return null;
-        }
-
-        return breakers.Concat(delegates).Select(card => card.Panel.Congress).Distinct().ToArray() is [var congress] ? congress : null;
-    }
 }
