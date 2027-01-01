@@ -487,7 +487,8 @@ The shared corrections reader must stay undeployed until the production correcti
 - Only the first full ingest is long, because it reads every record inside one transaction. Later ingests read only new revisions. Readers are not blocked, because they read committed rows.
 - The ingest refuses a release that it never stored and that is older than the newest stored release. This happens only if the service missed a release and the site rolls back to it.
 - One service runs per search database. Two replicas could move the active release back and forth when they read the views at different times.
-- A local proxy or tunnel in front of the API makes every reader share one rate limit bucket. The R-24 deployment must pass the client address as `CF-Connecting-IP` from a trusted range.
+- A proxy can put every reader in one rate limit bucket.
+  `ClientAddress` accepts `CF-Connecting-IP` only from trusted proxy ranges.
 - The ingest reads every new revision of a release before its first insert, so the snapshot of the views closes early. A first full ingest holds the texts of the whole corpus in memory.
 - A record that fails validation stays out of the index. Later releases try it again, because it is not stored.
 - The index keeps every revision of every release. Storage grows with published revisions. Review this with the retention rule of [publication](publication.md#limits-and-planned-work).

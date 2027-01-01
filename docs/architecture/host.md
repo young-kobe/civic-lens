@@ -11,26 +11,23 @@ The Host is the composition root, the CLI, and the authenticated web workspace. 
 - Razor components are the reusable presentation unit. Shared components take explicit display data and styling. They never read operational storage or decide editorial state.
 - Private pages and public server pages render the same components, so evidence looks the same on both surfaces.
 - Presentation choices must not move editorial rules into UI code.
-- The review UI keeps a restrained monochrome identity: charcoal, white, and gray give structure. Semantic color marks evidence changes, status, and keyboard focus. Published pages set `class="public"` on `body`. The `body.public` block of `theme.css` then replaces the shared tokens with the public palette. The palette has navy `#14213D`, cobalt `#2747D9`, marigold `#F5B301`, mist `#EEF1F8`, slate text `#4A5570`, and line `#D8DEEA`. Each token has one `light-dark()` value, so both themes come from one declaration. A browser without `light-dark()` gets a fallback copy of the light values. A second block sets the light scheme and the six tone tokens of insert, delete, and warning to their light values. The test checks that both copies equal the light side of the `light-dark()` values and the light tone tokens. Dark mode uses `data-theme` on `html` or the system setting. Invariant: every text and background pair of the public tokens reaches 4.5 to 1 in both themes. Enforced by `theme.css`. Test: `PublicFoundationTests.ThePublicTokensReachFourAndAHalfToOneInBothThemesOnTheSurfacesThatShowThem`. The same test checks two marks that carry no text. The against-party mark `--against` reaches 3 to 1 on the ground, the surface, and the raised surface. The header band edge `--bar-edge` reaches 3 to 1 on the ground. The dark header band is `#060b17`, darker than the dark ground, and its edge sets it apart.
-- Review interface text uses self-hosted Instrument Sans. Published pages use self-hosted Schibsted Grotesk for interface text and Newsreader for reading text. All three fonts use the OFL, and each license file sits beside its font. The files of the published fonts sit in `src/CivicLens.PublicWeb/wwwroot/fonts/`, and the files of Instrument Sans sit in `src/CivicLens.Host/wwwroot/fonts/`. `schibsted-grotesk.woff2` is the Latin variable file (weights 400 to 800) of `@fontsource-variable/schibsted-grotesk` 5.2.8. The release does not ship Instrument Sans.
-- `src/CivicLens.PublicWeb/wwwroot/fonts/newsreader.woff2` is a Latin subset of Newsreader 16pt version 1.003 with axes `wght` and `opsz`. It is 132000 bytes. The OFL file names no Reserved Font Name. The public server pages preload the fonts.
+- The workspace uses Instrument Sans, neutral surfaces and semantic colors for changes, status and focus.
+  The [public site](public-site.md#theme) owns the public palette and type choices.
+  Both use self-hosted fonts. `PublicFoundationTests.ThePublicAssetsShipTheLicenseOfEveryFontTheyShip` checks the embedded licenses.
 - House maps use the committed assets `data/districts-118.json` and `data/districts-119.json` in PublicWeb. `tools/render-district-geometry.py` makes each from its matching Census cartographic boundary KML. The 118th Congress uses the 2023 file; the 119th uses the 2024 file, both at 1:20,000,000 scale. The tool pins each KML member by size and sha256, and fails when either differs. It projects the lower 48 with an Albers equal-area conic projection. It moves Alaska and Hawaii into scaled insets. It keeps about 25 percent of the points and rounds to whole units at 800 px wide. State outlines come from the district shapes, so their borders match. The tool lists DC, PR, GU, VI, AS, and MP as delegate areas with no shape. The PublicWeb assembly embeds both assets. `VoteMapGeometry` loads a requested Congress once and checks its Congress and Census URL. State outlines are computed only when a Senate map needs them, using the 119th asset. See [operations](../operations.md#verification) for the offline commands.
 - `OfficialPortrait` is the one component that shows the portrait of an official. It takes the profile and the release root path. It shows a figure with the image at its size, the alt text "Official portrait of {name}", and the credit. With no photo it shows an inline placeholder of the same frame. It adds the line "No portrait is shown for this official." A withheld photo gets the same line. The `Compact` option is for the cards of the officials list. It makes the figure small and loads the image lazily. It drops the placeholder line. The `ShowCredit` option hides the credit line of a photo. The frame is in `public.css`, with theme tokens only and no filter in dark mode. The official page and the officials list use it.
 - Four global stylesheets hold all styles: `theme.css`, `app.css`, `public.css`, and `review.css`. Markup has no inline styles.
-- Temporary production runs on a Jetson with Docker Compose. The long-term cloud move uses containers, Terraform, and CI deployment. Production must run without the developer workstation.
-- Auth0 is the identity provider.
-- AI uses hosted inference first. Evaluation can change the model for each task.
-- Off-server backups go to Cloudflare R2 through restic. R2 costs nothing under 10 GB and charges no download fee for restores. Backblaze B2 is the fallback if storage grows large.
-- Restic encrypts each backup on our server before upload. The vendor stores only data that it cannot read. The key stays with the owner and never goes to a vendor.
-- A nightly timer runs `pg_dump` inside the Postgres container. A failure loses at most one day of database writes. Each run backs up the dump, the config files, the capture files, and the releases together. It does not back up the search database, env files, or the review key directory.
-- Restic keeps 7 daily, 4 weekly, and 6 monthly snapshots. A restore test runs each month.
-- The first deployment accepts single-host downtime during maintenance or failure.
-- Build and validate MVP features and the UI on the dev box first. The dev box is for development only. Live infrastructure is not a prerequisite for feature work.
+- Docker Compose runs production on the Jetson independently of the development machine. Auth0 authenticates reviewers.
+- The [backup procedure](../operations.md#backups) covers the operational database, configuration, evidence and releases.
+  Restic encrypts snapshots locally before sending them to R2. The owner holds the key.
 
 ## Invariants
 
 Each line gives the rule, what enforces it, and the test that protects it. Cross-feature invariants are in [architecture](../architecture.md#invariants).
 
+- Public text needs contrast of at least 4.5 to 1 in both themes.
+  The header edge and the against-party mark need 3 to 1 on their reference surfaces.
+  `theme.css` defines these colors. Test `PublicFoundationTests.ThePublicTokensReachFourAndAHalfToOneInBothThemesOnTheSurfacesThatShowThem`.
 - Only configured subjects get roles, whatever role claims arrive. Enforced by the Host role mapping. Test: `ReviewAuthorizationTests.OnlyExplicitSubjectsReceiveRolesRegardlessOfSuppliedRoleClaims`.
 - A post without a valid antiforgery token changes nothing. Enforced by ASP.NET Core antiforgery. Test: `ReviewWorkspaceTests.ForgedPostsCachedPagesAndForeignHostsAreRefusedAsync`.
 - A reviewer cannot publish. Enforced by `ReviewAuthorization.RequireOwner` in `PublishRelease`. Test: `PublishReleaseTests.ReviewerCannotPublishBecauseOnlyTheOwnerSpeaksForTheSite`.
@@ -135,29 +132,8 @@ A systemd timer runs `deploy/scripts/check-health.sh` every 10 minutes on the ho
 
 ## Limits and planned work
 
-The Jetson runs temporary production; see the [production runbook](../operations.md#production-runbook). Cloud hosting is [outside this release](../roadmap.md#scope-limits). The agreed design follows.
+The Jetson is a single point of failure. A database outage stops live reads. Cached pages can remain available.
+A scheduled backup does not guarantee recovery. Check the last successful snapshot and rehearse a restore.
 
-- Containers host the application, the collection and background jobs, and PostgreSQL with persistent storage.
-- For the cloud move, Terraform defines all infrastructure at every vendor, and CI automates deployment. Terraform state never goes to R2. Services can use more than one vendor, such as Hetzner, Cloudflare, or AWS, when cost or resilience favors it.
-- Production collection, review, publication, and recovery run without the developer workstation. Local development stays supported.
-- In the cloud move, one CPX21 runs the operational application: Postgres, the worker, the review workspace, and publish. Cloudflare runs public serving and holds the backups. Terraform covers both vendors.
-- The search service runs as its own container and database on the same box, with no access to operational storage. Public search and report requests reach it through the Cloudflare proxy.
-- Split out more services only when a measurement shows that the box is too small. The search service is the first candidate.
-- Both reviewers reach the shared workspace through their browsers. Live Auth0 tenant login and proxy verification happen in the infrastructure stage.
-- Retained evidence and database backups need off-server storage and a tested restoration.
-- Caddy serves approved releases through the Cloudflare tunnel. It is separate from the operational application and storage, and reads only published files.
-- A release is a self-contained, immutable directory. Switching the active release is atomic, and earlier releases stay for rollback.
-- The public release must stay usable when the operational application, worker, or database is down while the host is up.
-- Production needs durable recovery, backup monitoring, bounded worker concurrency, capacity checks, and a restoration exercise.
-- Terraform rebuilds infrastructure. Restoring persisted data needs backups.
-- Application boundaries isolate storage, execution, and model adapters from domain rules.
-- No production availability or recovery guarantee has been demonstrated yet.
-- A dynamic SVG view, planned after the first deploy (R-21), shows collection and AI processing from the retained process state. It shows waiting, failure, recovery, and budget-limit states, and supports reduced motion. AI stages stay marked unavailable until they exist.
-
-Before the shared workspace opens, verify:
-
-- [ ] access controls and live Auth0 login
-- [x] controlled migrations
-- [ ] worker restart and recovery
-- [ ] off-server backups to R2 and a restoration
-- [ ] operation with the developer workstation off
+Follow the [production runbook](../operations.md#production-runbook) for access, login, restart, capacity and recovery checks.
+A hosting move is [outside this release](../roadmap.md#scope-limits).

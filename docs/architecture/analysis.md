@@ -232,7 +232,7 @@ These limits hold today:
 - The stored input is the text that the code built, not the HTTP body. The SDK serializes the body, so key order and spacing of the schema on the wire can differ.
 - The system prompt of a cached call is sent as a text block. The text is the same, and the block shape is not stored.
 - Runs from before the input columns hold no input. An interrupted run and a bypassed run hold none by design.
-- The run context and the validation errors stay in JSON columns. Later steps of R-63 move them to columns and child rows.
+- The run context and validation errors stay in JSON columns.
 
 ### Draft and authorship
 
@@ -322,54 +322,27 @@ See [scope limits](../roadmap.md#scope-limits) before adding model work.
 - A concurrent statement registration and action enqueue can miss a raise. The row then waits until a statement draft saves.
 - The exact tier of a saved draft changes the claim order only after a requeue.
 - A change to the tracked issues does not refresh `has_tracked_issue` or the waiting tiers. No command recomputes them yet.
-- The early mention check scans the current statement revisions on each enqueue. On the dev database it took about 5 ms with about 244 statement drafts. A mention table is the planned fix if statement volume grows.
-- Rules from measured change history gate document changes. A model tier follows only if the R-13 measurement shows a need (D-05). A change classified as nonsubstantive skips review. Routing supports process, defer, and skip-expensive-analysis, with reasons and retained input references.
-- Skipped changes stay visible and inspectable, and a reviewer can return one to review. Audit a sample of skipped records.
-- Structured actions bypass relevance models. Explicitly watched documents keep their versions whatever the relevance decision.
-- Humans give classification labels under a written, versioned rubric of narrow typed questions. Labels are separate from editorial approval, and model output is never a label.
-- The classifier makes decisions only. It does not extract quotations or write briefs.
-- Classification is a separate stage in the same queue, with its own task versions, budgets, and escalation policy.
-- The planned ladder is deterministic rules, then a cheap probability tier, then a stronger model, then a person. The model tiers depend on the R-13 measurement. A bake-off selects the models and thresholds for each tier.
-- Deterministic rules include learned churn regions. A two-state Markov chain (stable or churning) over check history models each page region. Recurring churn, such as timestamps or rotating widgets, then needs no hand-written profile for each source.
-- When the engine is unsure, the change goes to review. The engine never drops a change silently.
-- `analyses redraft --stale` covers action, vote, statement, document-change, and brief drafts.
-- `statements regate` covers the statement gate, and `analyses requeue` moves Failed entries only.
-- The rubric asks narrow typed questions. Examples: navigation or boilerplate, date or timestamp only, a changed number, obligation, named person, or policy claim. Others: removed content and touched configured issues.
-- A label binds to the exact comparison, the rubric version, and the labeler. Model output, also agreement between models, is a prediction, never a label.
-- Labels from the review queue are biased by the gate. False-negative estimates therefore use the random sample of skipped changes, weighted by its selection rate.
-- Measure agreement between the two reviewers on an overlapping sample.
-- Self-hosted encoders are out of scope for now, because of the memory limit of the production machine.
-- A confidence is shown as a score only after a calibration map for that task exists. The map is fitted on human outcomes and versioned. Code-checked results are verified or failed, not scored.
-- A labeled eval set follows the rubric. A prompt or model change runs against it on demand, within a budget, and ships only without a regression.
-- Weekly briefs reuse the same adapter and the same checks. Statement and action extraction will reuse them too.
-- The document-change gate starts with measurement, after the first cloud deployment. Most observed source change is new press releases, not in-place edits. On 2026-10-16 the dev database held no document change: 361 pages checked again minutes later had the same bytes. That data cannot show change rates over days. Our own check history produces the in-place edits to measure and label.
-- Model tiers are added only if the changes that pass the rules are too many for people to review.
+- The early mention check scans current statement revisions on each enqueue. Measure the cost before adding another table.
+- `analyses redraft --stale` covers action, vote, statement, document-change and brief drafts.
+  `statements regate` covers the statement gate. `analyses requeue` moves only failed entries.
+- [Code approval](review.md#code-approval) requires citation and record checks. People approve briefs and relationships.
+  A model prediction cannot serve as a human label or approval.
+- Keep exact evidence references and distinct event, publication, observation and check times.
+  Record extraction failures and coverage gaps. Never silently truncate a document.
+- Keep input hashes, task and model versions, schema, configuration and context with each run.
+  Enforce budgets and keep unfinished work visible. Ordinary CI makes no paid calls.
 
-Classification first steps:
+### Evaluation limits
 
-1. [ ] After the first cloud deployment, check the House press index pages and about 300 press release URLs daily for 2 to 4 weeks. Count byte, text, and line changes for each source.
-2. [ ] Write the labeling rubric, and label about 100 changes from that check history.
-3. [ ] Implement rules for the churn found, and deterministic change features: share of text changed, longest change, and configured issue terms added or removed. Also link changes (with a removed self-link) and HTTP status or redirect changes.
-4. [ ] Do this step only if the changes that pass the rules are too many for people to review. Run a budgeted bake-off on the labeled set: logistic regression over the features, Cloudflare Clef-flash and Clef, and Haiku 5.5. Then set the ladder tiers and thresholds from the results.
+Additional classifiers, model tiers and training pipelines are outside this release.
+D-05 requires measured change history before adding a relevance model.
+Keep watched document versions. Any future filter must expose skipped changes and let a person return them to review.
 
-Classification acceptance:
+Measure misses on a random sample of skipped items. Keep related document versions in the same split.
+Use human labels tied to the exact comparison, reviewer and rubric version.
+Measure agreement, precision, recall, calibration, cost and review time before changing a model.
+Show confidence scores only after calibration against human outcomes.
 
-- [ ] An AI draft of a real substantive edit passes the citation checks, and a person approves and publishes it.
-- [ ] The false negatives of the gate are measured on held-out labeled examples and visible in the skipped-change sample.
-- [x] Budget exhaustion leaves a visible, resumable backlog.
-- [ ] A change of one task version reruns only the affected work.
-
-- Model extraction is planned. Extraction returns validated source evidence.
-- The worker drafts action records, vote records, and weekly briefs as proposed revisions. Code approves an action or vote revision after it checks the citations. It approves a statement revision only after the statement checks pass. A model statement date goes to a person. The exception is a date that the quote states and that lies up to 7 days before the capture day. See [review](review.md#code-approval). A brief still needs a human approval. Each published record is bound to its exact approved revision.
-- Match statements and actions on identifiers, people, dates, jurisdiction, and issue candidates before any model comparison. Relationship assessments need editorial context.
-- Briefs use bounded evidence selections and citation IDs; see [briefs](briefs.md#selection).
-- Do not silently truncate long documents. Record chunk coverage and extraction failures.
-- The data model will separate observations, document versions, changes, statements, actions, proposed relationships, analysis runs, reviews, briefs, and releases. Evidence points to exact versioned text spans or page locations.
-- Event time, publisher time, observed time, and last-checked time stay distinct.
-- Cache keys include input hashes, task, model, and schema versions, and the relevant configuration and context.
-- Store model responses and provider metadata, because hosted aliases can change. Enforce limits for each task and each run. Budget exhaustion leaves visible pending work.
-- Measure false negatives, precision, calibration, latency, downstream savings, and review workload on held-out examples. Group examples so that document versions do not leak across splits.
-- Planned dataset work will curate validation sets, golden sets, and training or fine-tuning datasets from retained evidence and attributed editorial history. Clef has open weights, so fine-tuning on our labels is possible.
-- Publication approval and dataset acceptance are separate judgments.
-- Dataset exports, task labels, eligibility rules, source-use permissions, provenance manifests, correction handling, and leakage-resistant splits are not designed yet. No dataset export or training workflow exists. Agree on them before any dataset export.
-- Planned: budgets and cache keys for each task, decision explanations, skipped-document sampling, and a local evaluation MCP. Ordinary CI never calls paid APIs.
+No dataset export or training workflow exists.
+An editorial approval does not establish permission to train on a source.
+Agree on eligibility, permissions, provenance, corrections and split rules before any export.

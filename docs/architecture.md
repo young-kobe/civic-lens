@@ -1,79 +1,98 @@
 # Architecture
 
-This page is the system overview. Start at the [lookup table](#lookup-table), then read only the feature docs you need. Each feature doc in `docs/architecture/` uses one template: Purpose, Decisions, Invariants, Behavior, Storage and contracts, Code map, and Limits and planned work.
+Civic Lens helps readers follow a US federal issue from a statement to a recorded decision.
+Start with the relevant feature below. Each feature lists its rules, tests, storage and code.
+
+## Lookup table
+
+| Task | Start here | Implementation |
+|---|---|---|
+| Check the scope | [Product](#product-scope), [editorial rules](#editorial-rules), [roadmap](roadmap.md) | [Connected Records](connected-records.md) |
+| Evaluate a connection | [Private pilot](connected-records/evaluation.md), [reader test](connected-records/reader.md) | [Retrieval baseline](architecture/statements.md#relationship-retrieval-baseline) |
+| Check a boundary | [Layers](#layers-and-dependency-rules), [stack](#chosen-stack), [invariants](#invariants) | [Architecture tests](../tests/CivicLens.Tests/Architecture/ArchitectureTests.cs) |
+| Trace a change | [Data flow](#data-flow), [versions](#behavior-versions), [glossary](#glossary) | [Worker](#shared-worker-mechanics), [lock order](#advisory-locks) |
+| Configure coverage | [People and sources](architecture/configuration.md#people-and-sources), [issues](architecture/configuration.md#tracked-issues), [replay](architecture/configuration.md#revisions) | [Configuration](architecture/configuration.md#code-map) |
+| Fetch evidence | [Protocol](architecture/collection.md#collector-protocol), [robots and pacing](architecture/collection.md#robots-and-pacing), [discovery](architecture/collection.md#discovery-and-admission) | [Collection](architecture/collection.md#code-map) |
+| Recover a job | [Scheduling](architecture/collection.md#autonomous-collection-engine), [retries](architecture/collection.md#managed-collection-jobs), [receipts](architecture/collection.md#receipt-handoff-and-replay) | [Import](architecture/collection.md#collection-domain-and-import-rules) |
+| Identify an official | [Terms](architecture/roster.md#behavior), [photos](architecture/roster.md#member-photos), [ZIP and district](architecture/districts.md#behavior) | [Roster](architecture/roster.md#code-map), [districts](architecture/districts.md#code-map) |
+| Compare documents | [Extraction](architecture/documents.md#extraction), [history](architecture/documents.md#history), [evidence pages](architecture/documents.md#evidence-pages) | [Documents](architecture/documents.md#code-map) |
+| Check a draft | [Analysis jobs](architecture/analysis.md#behavior), [prompts](architecture/analysis.md#prompt-and-output), [budgets](architecture/analysis.md#storage-and-contracts) | [Analysis](architecture/analysis.md#code-map) |
+| Check a statement | [Issue gate](architecture/statements.md#issue-gate), [drafting](architecture/statements.md#statement-drafting), [review](architecture/statements.md#statement-review) | [Statements](architecture/statements.md#code-map) |
+| Link two records | [Candidate pairs](architecture/statements.md#relationship-drafting), [review](architecture/statements.md#relationship-review) | [Published links](architecture/publication.md#relationship-record) |
+| Follow a bill | [Daily window](architecture/bills.md#daily-window), [gate](architecture/bills.md#bill-gate), [status](architecture/publication.md#bill-status-line), [history](architecture/publication.md#bill-history-snapshots) | [Bills](architecture/bills.md#code-map) |
+| Check a sponsorship | [Candidates](architecture/bills.md#action-candidate), [drafts](architecture/actions.md#step), [edits](architecture/actions.md#revision-and-append), [review](architecture/actions.md#action-review) | [Actions](architecture/actions.md#code-map) |
+| Check a vote | [House](architecture/votes.md#parsing), [Senate](architecture/votes.md#voteview-senate-collection), [kind](architecture/votes.md#decisions), [member votes](architecture/votes.md#vote-review) | [Votes](architecture/votes.md#code-map) |
+| Check a presidential document | [Federal Register](architecture/executive-actions.md#window-and-jobs), [admission](architecture/executive-actions.md#admission), [review](architecture/executive-actions.md#review) | [Executive actions](architecture/executive-actions.md#code-map) |
+| Verify a brief | [Selection](architecture/briefs.md#selection), [citations](architecture/briefs.md#brief-check), [review](architecture/briefs.md#brief-review), [staleness](architecture/briefs.md#staleness) | [Briefs](architecture/briefs.md#code-map) |
+| Review a revision | [Queue](architecture/review.md#lists-and-paging), [decisions](architecture/review.md#review-decisions), [approval](architecture/review.md#approval-check) | [Review](architecture/review.md#code-map), [Host](architecture/host.md#code-map) |
+| Publish or recover | [Release](architecture/publication.md#publish), [automatic publication](architecture/publication.md#automatic-publication), [rollback](architecture/publication.md#rollback), [retention](architecture/publication.md#release-retention) | [Publication](architecture/publication.md#code-map) |
+| Serve a page | [Design](architecture/public-site.md#decisions), [reader flows](architecture/public-site.md#behavior), [server pages](architecture/search.md#server-pages) | [Public site](architecture/public-site.md#code-map) |
+| Search or read records | [Views](architecture/publication.md#public-api-views), [ingest](architecture/search.md#ingest), [search](architecture/search.md#search), [API](architecture/search.md#api) | [Search](architecture/search.md#code-map) |
+| Resolve a reader report | [Import](architecture/search.md#operational-pull), [review](architecture/review.md#reader-reports), [corrections](architecture/publication.md#corrections-and-withdrawal) | [Report queue](operations.md#reader-report-queue) |
+| Inspect tables, keys and indexes | [Generated schemas](architecture/schema/) | [Schema checks](../tests/CivicLens.Tests/Infrastructure/SchemaReferenceTests.cs) |
+| Run or deploy | [Commands](operations.md), [production](operations.md#production-runbook), [backups](operations.md#backups) | [Host entry point](../src/CivicLens.Host/Program.cs) |
 
 ## Product scope
 
-Civic Lens publishes reviewed, evidence-backed records for regular citizens who want political transparency in the United States. Coverage starts at the national level. State and local coverage are possible future extensions, not initial scope.
-
-Three views share one evidence base: officials' statements and actions, tracked-document changes, and weekly media briefs. The registry size is not fixed in code. A new official on an existing source type needs configuration only. A new source format can need a connector.
-
-The system has one repository and three runtime parts. A C# application runs collection, analysis, and the shared private review workspace. A separate C# collector executable fetches sources. A public service, `PublicApi`, serves every public page from published data. The publisher writes release data files and no page.
+Readers can start with a topic, an official or a ZIP code.
+Statements, actions, tracked document changes and weekly briefs share the same evidence.
+Coverage comes from configuration. Adding an official on a supported source needs no code change.
 
 ### Record terms
 
-- A **statement** is a public communication by an official in their own words. It comes from the official, their office, or the official record of their remarks. It states a position, makes a claim, or claims credit. One statement covers one source document, such as a press release or a floor speech. It holds the speaker, the date, a short account, and exact cited quotations.
-- An **executive action** is a presidential document that the Federal Register publishes: an executive order, a proclamation, a notice, or a memorandum. Its record holds the official title and the facts of the document. An original document also has its body text, stored beside the record. The optional [summary](architecture/executive-actions.md) is off by default.
-- An **action** is an act that an official performs in their official capacity. The institution where it happened records it. Examples are sponsoring or cosponsoring a bill, withdrawing a cosponsorship, and casting a roll-call vote. Each action states whether it is a proposal, a procedural act, or a decision. What happens to a bill later is context, because it is an act of Congress, not of the official.
-- A **relationship** is a reviewed link of a named type between a statement and an action or a vote. Examples are "describes own bill", "states position on", and "claims credit for". Chronology alone never creates one. The worker drafts relationships. A person reviews them. An approved relationship publishes in a release.
+- A **statement** covers one source document. It identifies the speaker, date and exact quotations.
+- An **action** records what an official did, such as sponsoring a bill or casting a vote.
+  How Congress later treated the bill is separate context.
+- An **executive action** records a presidential document from the Federal Register.
+  Original documents include their text. The optional [summary](architecture/executive-actions.md) defaults to off.
+- A **relationship** links a statement to a specific action or vote. A person must approve the link.
 
 ### Editorial rules
 
-- Use plain language. Distinguish statements, proposals, and completed actions.
-- An introduced bill is not an enacted law. Chronology alone does not establish causation or a relationship.
-- Keep event and publication dates separate from observation dates. Keep the uncertainty about exact edit times.
-- Each brief states its selection period and cutoff.
-- Coverage is selective. A missing record does not show inactivity. Relevant source failures stay visible as coverage limits.
-- A capture is not a document version, an approval, or a publication.
-- A model prediction is never a human approval. Approval binds to the exact revision and evidence reviewed.
-- Code approves action records, House vote records, Senate vote records, and executive action records. Their facts come from Congress.gov, the Clerk XML, the Voteview vote files, and the Federal Register. A Senate vote from the Voteview source rests on Voteview data. Code checks every citation. Code also approves a statement from the own office of its official; see [statements](architecture/statements.md#statement-code-approval). People approve all other records. Public pages label the headline and the summary as an AI summary of the official record. Text that a person wrote gets no label.
-- Approval and publication are separate actions. Public serving reads published data only: the `public_api` views and the photo files of the release. An operational database outage stops live read routes while cached pages stay up.
-
-### Status
-
-The worker collects official sources, stores immutable captures and tracks changes.
-It prepares statements, bills, votes, executive actions, document changes and weekly briefs.
-A person reviews proposed links between statements and approved bills or votes.
-The [private retrieval pilot](architecture/statements.md#relationship-retrieval-baseline) runs separately from publication.
-
-`PublicApi` serves every public page through [PublicWeb](architecture/public-site.md).
-It reads published records through restricted `public_api` views and uses its own database for search.
-Caddy serves release photos. A Jetson runs the services with Docker Compose.
-
-See the [roadmap](roadmap.md) for pending work and [operations](operations.md#production-runbook) for release checks.
+- Distinguish a proposal, a procedural motion, a final decision and an observed effect.
+  Timing alone cannot establish a link or a cause.
+- Separate event, publication and observation dates. State any uncertainty about edits. Give each brief a period and cutoff.
+- Explain coverage gaps and source failures. A missing record cannot establish inactivity.
+- Keep exact citations. Code checks facts from Congress.gov, House Clerk XML, Voteview Senate files and the Federal Register.
+  Code also approves [qualifying statements from an official's office](architecture/statements.md#statement-code-approval).
+- A model can propose a draft. Only a person can make a human review decision.
+  Bind approval to the exact revision and evidence. Publish separately. Identify model text on the page.
 
 ## Layers and dependency rules
 
-Core holds domain invariants. Application holds use cases and the interfaces of external boundaries. Infrastructure implements external adapters. Host wires the application. PublicWeb holds the public Razor components and references Publication.Contracts only. Host references PublicWeb, and no production project references Host. Collection.Contracts and Publication.Contracts have no dependencies. Publication.Contracts also holds pure public rules that Host and PublicApi share, such as `BillStatusMeaning`, so each rule has one owner. The collector references Collection.Contracts only. The search service, `CivicLens.PublicApi`, references Publication.Contracts and PublicWeb and uses the Npgsql package. It renders PublicWeb components as server pages. Public MCP will read the publication contract, never local application internals. Architecture tests enforce these references.
-
-| Layer | Owns | Must not own |
+| Project | Owns | Boundary |
 |---|---|---|
-| Collection.Contracts | Wire types, supported versions, request scope, receipt shape and resource accounting | Filesystem reads, scheduling, database or editorial rules |
-| Core | Domain identity, evidence and review invariants | JSON process DTOs, HTTP, EF Core or local paths |
-| Application | Use cases, configuration policy, external ports and mapping into domain evidence | Process launching, SQL or storage compression |
-| Infrastructure | Process lifecycle, protocol decoding, actual capture verification, Postgres persistence | Independent definitions of contract or editorial validity |
-| Collector | Bounded source interaction and complete raw capture production | Durable scheduling, imports, officials registry or publication |
-| Host | Command parsing, composition, review pages, and the public page components that still need Application types | Collection algorithms or evidence invariants |
-| PublicWeb | The public Razor components: shared UI, evidence display, and the public pages that need only Publication.Contracts | Application, Infrastructure, or Host types, packages, and operational storage |
-| PublicApi | Release ingest, the search index, server rendering of every public page, and the public read API | Operational storage outside the `public_api` views, credentials, job handlers, or unpublished evidence |
+| Core | Identity, evidence and review rules | No project or package dependencies |
+| Collection.Contracts | Requests, receipts, limits and protocol versions | No storage, scheduling or dependencies |
+| Publication.Contracts | Published data and shared rules such as `BillStatusMeaning` | No project or package dependencies |
+| Collector | Bounded fetching, discovery and raw captures | Only Collection.Contracts and AngleSharp. No database, jobs or AI |
+| Application | Use cases, job policy, budgets, approval and external interfaces | Core, both contracts and logging abstractions |
+| Infrastructure | Process execution, capture checks, Postgres and provider adapters | References Application. Domain rules stay in Core |
+| Host | CLI, worker, private review and publication | Composes Application, Infrastructure and PublicWeb |
+| PublicWeb | Shared Razor components and public pages | Publication.Contracts and the ASP.NET shared framework. No storage access |
+| PublicApi | Public pages, read API, search and report intake | Publication.Contracts, PublicWeb and Npgsql. Only published operational views |
 
-`tools/render-architecture.py` generates the diagrams below. Run `python3 tools/render-architecture.py`, then open `artifacts/architecture.html` for the explorer. Planned components are labeled there; a diagram is not a claim that the pipeline exists.
+`PublicApi` reads operational data through the `civic_lens_public` role and `public_api` views.
+It uses its own search database. Caddy serves release photos.
+An operational database outage stops live reads. Cached pages remain available.
+
+Run `python3 tools/render-architecture.py` to update both diagrams and open `artifacts/architecture.html` for the interactive view.
 
 <!-- diagrams:start -->
-### Collection to publication (target)
+### Collection to publication
 
-Target workflow. Implemented: configured collection with durable jobs, discovery, and admission; the Congress.gov bill stream with its gate and action candidates; text extraction, history, and comparison; AI drafting of document-change accounts; the statement gate and statement drafting; AI drafting of bill action records; AI drafting of weekly briefs; version-bound review of all record kinds, including weekly briefs and relationships; and release publication of all record kinds, with every public page served by PublicApi. Planned: classification and private and public MCP.
+Each record needs evidence and approval. The publisher writes data. PublicApi builds the pages.
 
 ```mermaid
 flowchart LR
     config["Coverage configuration"]
-    app["C# application"]
-    collector["C# collector"]
-    evidence["Evidence store"]
-    analysis["Selective analysis"]
-    review["Private review and MCP"]
-    release["Versioned release"]
-    public["Website and public MCP"]
+    app["Collection jobs"]
+    collector["Collector"]
+    evidence["Verified evidence"]
+    analysis["Drafts and fact records"]
+    review["Approval"]
+    release["Published release"]
+    public["Public pages and API"]
     config --> app
     app --> collector
     collector --> evidence
@@ -83,9 +102,9 @@ flowchart LR
     release --> public
 ```
 
-### Project dependencies (implemented)
+### Project dependencies
 
-Arrows mean references. These project boundaries are checked by xUnit tests.
+The list shows direct project references. Architecture tests enforce these boundaries.
 
 ```mermaid
 flowchart LR
@@ -115,54 +134,23 @@ flowchart LR
 
 ## Conventions
 
-- Build each capability from its invariants and contracts outward.
-- Keep validation where its meaning is owned. Call the same validation at trust boundaries.
-- Use cohesive abstractions to protect responsibilities and invariants.
-- Use interfaces at external execution and persistence boundaries. Use concrete types for internal policy and transformations, unless a real variation needs another abstraction.
-- Organize projects by layer and code by feature. Application and Infrastructure both use `Collection` for their parts of collection. Collector uses `Http` for its HTTP code.
-- Namespaces match folders under the project namespace. Keep small contract projects flat. Keep `Program.cs` files and project-wide types at project roots.
-- Do not create global `Models`, `Services`, or `Interfaces` folders.
-- Keep substantive public types in their own files. Add a project only for a new dependency boundary.
-- Add feature folders with implemented code only. Do not scaffold later phases.
-- Tests mirror the production project suffix and feature, such as `Application/Collection`. Collection protocol tests live in `Collection/Contracts`. Dependency checks live in `Architecture`.
-- Shared sample factories live in `Fixtures` when several test groups need them. One test class then does not depend on another for setup.
-- Razor components in Host implement the web pages. Pages call Application handlers. Shared components display explicit data only; business rules, collection, jobs, and persistence keep their own layer.
-- The solution file is the project inventory.
+Use the [repository rules](../AGENTS.md) for project structure, tests and ownership.
+Share components through PublicWeb. Pass display data into them. Keep editorial decisions in application and domain code.
+Verify imported evidence and keep its provenance. Never import credentials or operational files from a legacy system.
 
 ### Chosen stack
 
-| Responsibility | Choice |
-|---|---|
-| Application and collector | .NET 10 LTS and C#; SDK pinned in `global.json` |
-| Presentation | Blazor static server-side rendering with one interactive Blazor Server page; shared Razor component library and design tokens |
-| Operational database | Postgres with EF Core and Npgsql; application-owned durable jobs |
-| Captures | Compressed content-addressed files; immutable source and extraction versions |
-| Classification (planned) | Rules from measured change history first. A model tier only if the R-13 measurement shows a need (D-05) |
-| Drafting | Claude models through the official `Anthropic` C# SDK in Infrastructure; model extraction is planned; the model for each task can change after evaluation |
-| Public website | PublicApi renders shared Razor components as server pages at the public paths from the `public_api` views; small JS modules add the theme toggle, the comparison control, and the search page |
-| Public search and read API | `CivicLens.PublicApi` uses its own Postgres database, fed from published releases, for full-text search. Its read API and server-rendered previews read published data from the operational database's `public_api` views as the restricted role `civic_lens_public` |
-| Local MCP (planned) | Official C# SDK; separate local development and review registration |
-| Public MCP (planned) | Separate deployment over published artifacts and index; Cloudflare Worker is a candidate |
-| Production hosting | Jetson with Docker Compose (temporary); planned cloud move with Terraform and CI deployment |
-| Tests and CI | xUnit, architecture, contract, and integration tests, GitHub Actions |
-
-Package rules:
-
-- The SDK and all packages are pinned. Add a package when its phase begins, and pin it.
-- AngleSharp 1.8.3 is in Collector, for discovery, and in Infrastructure, for document text extraction. Neither parser runs scripts or requests linked resources.
-- Each executable keeps its own parser adapter at its boundary. Document extraction adds no Collector reference and no parser dependency in Core or the contracts.
-- `HtmlParseParityTests` runs the same hostile inputs through both parsers. A limit or element rule changed in only one copy fails a test.
-- In Collector, `CaptureDecoder` owns capture decoding, and `DiscoveryCandidates` owns candidate admission. The feed and HTML parsers share both.
-- EF Core Design is private tooling in Infrastructure. Other production projects must not reference database packages.
-- Infrastructure pins the official `Anthropic` C# SDK 12.50.0 for the model adapters only. An architecture test checks that no other project references its assembly.
-- Application pins one package, `Microsoft.Extensions.Logging.Abstractions` 10.0.16, so workers take `ILogger<T>`. The worker command builds a console provider in `Program.cs` that writes to stderr. The review workspace builds its own console provider with a Warning minimum. An architecture test allows no other Application package.
-- `CivicLens.PublicApi` pins Npgsql 10.0.3 and references `Publication.Contracts` and `PublicWeb` only. It has no EF Core, no Application, and no operational storage beyond the `public_api` views. It renders Razor components with static server rendering: no interactivity, no SignalR, no WebAssembly. Only Host and PublicApi use the Web SDK. An architecture test checks the references and the assembly references. The owner chose this design on 2026-11-06.
-- `CivicLens.PublicWeb` uses the Razor SDK with the ASP.NET shared framework reference, and has no package. It references `Publication.Contracts` only. An architecture test checks its references and its assembly references.
-- No Rust, Go, Python analysis service, or React application is planned. Python's standard library serves only the development tools in `tools/`.
-
-### Legacy reuse
-
-Use the fixtures of the legacy crawler and its lessons about normalization, robots, pacing, redirects, retries, atomic capture, and recovery. Reimplement them in C# against the new contract. Verify registries before a selective import, and keep provenance for any migrated records. Do not port bot, propaganda, or sentiment pipelines, live dashboard aggregation, old storage schemas, duplicate registries, deployment secrets, or historical documentation.
+- [The SDK pin](../global.json), project files and package locks specify exact versions.
+  [Build policy](../Directory.Build.props) applies across the [solution](../CivicLens.slnx).
+- Collector and Infrastructure use separate AngleSharp adapters for discovery and text extraction.
+  Neither runs scripts or loads linked resources. `HtmlParseParityTests` checks both against the same inputs.
+  `CaptureDecoder` and `DiscoveryCandidates` own shared collector rules.
+- Infrastructure owns EF Core, its private design tools and the Anthropic SDK.
+  Application logs through `Microsoft.Extensions.Logging.Abstractions`. PublicApi uses Npgsql directly.
+- Public pages use static server rendering with small JavaScript enhancements.
+  Only the private Sources page needs interactive Blazor Server.
+- Docker Compose runs the application, collector jobs and Postgres on the Jetson.
+  The [production runbook](operations.md#production-runbook) covers deployment and recovery.
 
 ## Shared worker mechanics
 
@@ -331,125 +319,3 @@ The protocol, configuration, schema, parser, and behavior versions start at the 
 - **Decision**: one immutable review action bound to one revision.
 - **Review state version**: a counter that each revision and decision increases.
 - **Release**: one numbered, immutable set of published records.
-
-## Lookup table
-
-This is the only navigation index.
-
-| Concept or question | Doc section | Code entry |
-|---|---|---|
-| Product scope, record terms, editorial rules | [Product scope](#product-scope) | none |
-| Layer ownership and project references | [Layers and dependency rules](#layers-and-dependency-rules) | `tests/CivicLens.Tests/Architecture/ArchitectureTests.cs` |
-| Packages and stack | [Chosen stack](#chosen-stack) | `global.json`, `Directory.Build.props` |
-| People, sources, coverage, dated names | [Configuration](architecture/configuration.md#people-and-sources) | `src/CivicLens.Application/Collection/CollectionConfiguration.cs` |
-| Configuration revisions and replay of admissions | [Configuration](architecture/configuration.md#revisions) | `src/CivicLens.Application/Collection/CollectionConfigurationRevision.cs` |
-| Tracked issues and policy areas | [Configuration](architecture/configuration.md#tracked-issues) | `src/CivicLens.Application/Issues/IssueConfiguration.cs` |
-| Candidate issues of a bill and the model choice among them | [Actions](architecture/actions.md#prompt-and-output) | `src/CivicLens.Application/Issues/BillIssueChoice.cs` |
-| Version constants and when to bump them | [Behavior versions](#behavior-versions) | see table |
-| Worker wakeups, leases, database clock | [Shared worker mechanics](#shared-worker-mechanics) | `src/CivicLens.Application/WorkerLoop.cs` |
-| Advisory lock keys and lock order | [Advisory locks](#advisory-locks) | `src/CivicLens.Infrastructure/PostgresAdvisoryLock.cs` |
-| Cross-feature invariants | [Invariants](#invariants) | none |
-| Path from a source check to a release | [Data flow](#data-flow) | none |
-| Shared terms | [Glossary](#glossary) | none |
-| Collection boundary and design rules | [Collection](architecture/collection.md#decisions) | `src/CivicLens.Collection.Contracts/CollectionProtocol.cs` |
-| Collector protocol, receipts, API mode, credentials | [Collection](architecture/collection.md#collector-protocol) | `src/CivicLens.Collection.Contracts/CollectionRequest.cs` |
-| Robots rules, robots cache, crawl delay, pacing groups | [Collection](architecture/collection.md#robots-and-pacing) | `src/CivicLens.Collector/Http/RobotsRules.cs` |
-| Feed and HTML discovery, article admission | [Collection](architecture/collection.md#discovery-and-admission) | `src/CivicLens.Application/Collection/Discovery/DiscoveryAdmissionPolicy.cs` |
-| Collection attempts, import rules, 304 links | [Collection](architecture/collection.md#collection-domain-and-import-rules) | `src/CivicLens.Core/Collection/CollectionImportPolicy.cs` |
-| Receipt spool and replay | [Collection](architecture/collection.md#receipt-handoff-and-replay) | `src/CivicLens.Application/Collection/PendingCollectionHandoff.cs` |
-| Managed jobs, budgets, retries, recovery | [Collection](architecture/collection.md#managed-collection-jobs) | `src/CivicLens.Application/Collection/Jobs/RunCollectionJob.cs` |
-| Worker pipeline, schedules, configuration revision rows | [Collection](architecture/collection.md#autonomous-collection-engine) | `src/CivicLens.Application/Collection/Jobs/CollectionJobWorker.cs` |
-| Preparation, extraction and comparison stages | [Collection](architecture/collection.md#preparation) | `src/CivicLens.Application/Collection/Processing/JobPreparation.cs` |
-| Sources page | [Collection](architecture/collection.md#sources-page) | `src/CivicLens.Host/Collection/SourcesPage.razor` |
-| CLI collect and import commands | [Collection](architecture/collection.md#cli-composition) | `src/CivicLens.Host/Program.cs` |
-| Member and executive rosters, dated terms, proposals | [Roster](architecture/roster.md#behavior) | `src/CivicLens.Application/Roster/MemberRosterParser.cs` |
-| People tables and the one-time import | [Roster](architecture/roster.md#officials-in-tables) | `src/CivicLens.Infrastructure/People/PostgresPersonRegistryStore.cs` |
-| Member photo jobs, validation, and rows | [Roster](architecture/roster.md#member-photos) | `src/CivicLens.Application/Collection/MemberPhotos/MemberPhotoUrl.cs` |
-| ZCTA to congressional district snapshot | [Districts](architecture/districts.md#behavior) | `src/CivicLens.Application/Districts/ZctaDistrictParser.cs` |
-| Official photo files in a release and the portrait | [Publication](architecture/publication.md#release-content) | `src/CivicLens.Application/Publication/ReleasePhotos.cs` |
-| Columns that C# writes at publication: vote parties, alignment, party majorities, photo path, entry Congress | [Publication](architecture/publication.md#storage-and-contracts) | `src/CivicLens.Application/Publication/VoteStoredColumns.cs` |
-| Generated schema: tables, keys, checks, indexes, triggers | [collection](architecture/schema/collection.md), [bills](architecture/schema/bills.md), [votes](architecture/schema/votes.md), [roster](architecture/schema/roster.md), [districts](architecture/schema/districts.md), [documents](architecture/schema/documents.md), [analysis](architecture/schema/analysis.md), [statements](architecture/schema/statements.md), [actions](architecture/schema/actions.md), [executive actions](architecture/schema/executive-actions.md), [briefs](architecture/schema/briefs.md), [relationships](architecture/schema/relationships.md), [review](architecture/schema/review.md), [reports](architecture/schema/reports.md), [publication](architecture/schema/publication.md) | `tests/CivicLens.Tests/Infrastructure/SchemaReferenceTests.cs` |
-| Collection tables and the import lock | [Collection](architecture/collection.md#storage-and-contracts) | `src/CivicLens.Infrastructure/Collection/PostgresCollectionAttemptStore.cs` |
-| Congress.gov bill list, window, cursor | [Bills](architecture/bills.md#daily-window) | `src/CivicLens.Application/Collection/Bills/BillStreamWindow.cs` |
-| Bill gate and follow-on pages | [Bills](architecture/bills.md#bill-gate) | `src/CivicLens.Application/Collection/Bills/BillGate.cs` |
-| Bill page extraction text | [Bills](architecture/bills.md#extraction) | `src/CivicLens.Application/Collection/Bills/CongressBillRenderer.cs` |
-| Action candidates | [Bills](architecture/bills.md#action-candidate) | `src/CivicLens.Infrastructure/Collection/Jobs/PostgresCollectionJobStore.ActionCandidates.cs` |
-| Congress.gov House vote sweep, sessions, URLs | [Votes](architecture/votes.md#daily-sweep) | `src/CivicLens.Application/Collection/Votes/VoteSession.cs` |
-| House vote parsers and admission | [Votes](architecture/votes.md#parsing) | `src/CivicLens.Application/Collection/HouseVotes/HouseVoteParser.cs` |
-| Voteview Senate vote parsers, URLs, and keys | [Votes](architecture/votes.md#voteview-senate-collection) | `src/CivicLens.Application/Collection/VoteviewVotes/VoteviewParser.cs` |
-| Vote candidates | [Votes](architecture/votes.md#admission) | `src/CivicLens.Infrastructure/Collection/Jobs/PostgresCollectionJobStore.Votes.cs` |
-| Vote tables: versions and candidates | [Votes](architecture/votes.md#storage-and-contracts) | `src/CivicLens.Infrastructure/Collection/Votes/` |
-| Vote drafting, facts, and the member-vote copy | [Votes](architecture/votes.md#drafting) | `src/CivicLens.Application/Votes/VoteDraftStep.cs` |
-| Vote commands | [Votes](architecture/votes.md#owner-commands) | `src/CivicLens.Host/Votes/VoteCommand.cs` |
-| Vote kind table | [Votes](architecture/votes.md#decisions) | `src/CivicLens.Application/Votes/VoteKindTable.cs` |
-| Vote queue outcomes and codes | [Votes](architecture/votes.md#outcomes) | `src/CivicLens.Application/Votes/VoteDraftErrorCodes.cs` |
-| Vote drafting tables: queue, runs, budget, drafts, revisions, decisions | [Votes](architecture/votes.md#storage-and-contracts) | `src/CivicLens.Infrastructure/Votes/` |
-| Vote revisions and the person edit rule | [Votes](architecture/votes.md#record-and-append) | `src/CivicLens.Core/Votes/VoteDraftRevision.cs` |
-| Vote review pages and the cast display | [Votes](architecture/votes.md#vote-review) | `src/CivicLens.Host/Votes/VoteEditor.razor` |
-| Federal Register stream: window, URLs, parsers | [Executive actions](architecture/executive-actions.md#window-and-jobs) | `src/CivicLens.Application/Collection/FederalRegister/FederalRegisterUrl.cs` |
-| Executive action admission and code approval | [Executive actions](architecture/executive-actions.md#admission) | `src/CivicLens.Infrastructure/Collection/Jobs/PostgresCollectionJobStore.FederalRegister.cs` |
-| Executive action revisions, facts, and signer | [Executive actions](architecture/executive-actions.md#decisions) | `src/CivicLens.Core/ExecutiveActions/ExecutiveActionRevision.cs` |
-| Executive action review page and tables | [Executive actions](architecture/executive-actions.md#review) | `src/CivicLens.Host/ExecutiveActions/ExecutiveActionEditor.razor` |
-| Action drafting | [Actions](architecture/actions.md#step) | `src/CivicLens.Application/Actions/ActionDraftStep.cs` |
-| Action revisions and the person edit rule | [Actions](architecture/actions.md#revision-and-append) | `src/CivicLens.Core/Actions/ActionDraftRevision.cs` |
-| Action review pages | [Actions](architecture/actions.md#action-review) | `src/CivicLens.Host/Actions/ActionEditor.razor` |
-| Action commands | [Actions](architecture/actions.md#commands) | `src/CivicLens.Host/Actions/ActionCommand.cs` |
-| Action text measure | [Actions](architecture/actions.md#text-measure) | `src/CivicLens.Application/Actions/ActionTextMeasure.cs` |
-| Action queue outcomes and codes | [Actions](architecture/actions.md#outcomes) | `src/CivicLens.Application/Actions/ActionDraftErrorCodes.cs` |
-| Bill stream tables: cursors, gates, pages, candidates | [Bills](architecture/bills.md#storage-and-contracts) | `src/CivicLens.Infrastructure/Collection/BillStream/` |
-| Action tables: queue, runs, budget, drafts, revisions, decisions | [Actions](architecture/actions.md#storage-and-contracts) | `src/CivicLens.Infrastructure/Actions/` |
-| Relationship pairs, bill number and title matching, the pair key | [Statements](architecture/statements.md#relationship-drafting) | `src/CivicLens.Application/Relationships/RelationshipPairFinder.cs` |
-| Relationship drafting, fingerprint, staleness, and outcomes | [Statements](architecture/statements.md#relationship-drafting) | `src/CivicLens.Application/Relationships/RelationshipDraftStep.cs` |
-| Relationship revisions | [Statements](architecture/statements.md#relationship-drafting) | `src/CivicLens.Core/Relationships/RelationshipRevision.cs` |
-| Relationship review pages, person edits, approval gate, and changed-citation flag | [Statements](architecture/statements.md#relationship-review) | `src/CivicLens.Host/Relationships/RelationshipEditor.razor`, `src/CivicLens.Infrastructure/Relationships/PostgresRelationshipReviewStore.cs` |
-| Relationship commands | [Statements](architecture/statements.md#relationship-drafting) | `src/CivicLens.Host/Relationships/RelationshipCommand.cs` |
-| Relationship tables: queue, runs, budget, drafts, revisions, decisions | [Statements](architecture/statements.md#storage-and-contracts) | `src/CivicLens.Infrastructure/Relationships/` |
-| Weekly brief drafting and the week rule | [Briefs](architecture/briefs.md#step) | `src/CivicLens.Application/Briefs/BriefDraftStep.cs` |
-| Brief selection, grouping, and fingerprint | [Briefs](architecture/briefs.md#selection) | `src/CivicLens.Application/Briefs/BriefSelection.cs` |
-| Brief revisions and citations | [Briefs](architecture/briefs.md#revision-and-append) | `src/CivicLens.Core/Briefs/BriefRevision.cs` |
-| Brief weekly enqueue and the Monday wakeup | [Briefs](architecture/briefs.md#queue) | `src/CivicLens.Infrastructure/Briefs/PostgresBriefDraftStore.cs` |
-| Brief review pages, person edits, approval gate, and changed-citation flag | [Briefs](architecture/briefs.md#brief-review) | `src/CivicLens.Host/Briefs/BriefEditor.razor`, `src/CivicLens.Infrastructure/Briefs/PostgresBriefReviewStore.cs` |
-| Brief staleness after a publication, an activation, or a review decision | [Briefs](architecture/briefs.md#staleness) | `src/CivicLens.Infrastructure/Briefs/BriefStaleness.cs` |
-| Brief publication: ready list, citation recheck, record, and page | [Briefs](architecture/briefs.md#publication) | `src/CivicLens.Application/Publication/BriefRecordLoader.cs` |
-| Brief commands | [Briefs](architecture/briefs.md#commands) | `src/CivicLens.Host/Briefs/BriefCommand.cs` |
-| Brief check: advice flags on a revision | [Briefs](architecture/briefs.md#brief-check) | `src/CivicLens.Application/Briefs/BriefCheckStep.cs` |
-| Brief queue outcomes and codes | [Briefs](architecture/briefs.md#outcomes) | `src/CivicLens.Application/Briefs/BriefDraftErrorCodes.cs` |
-| Brief tables: queue, runs, budget, status, drafts, revisions, citations, check flags | [Briefs](architecture/briefs.md#storage-and-contracts) | `src/CivicLens.Infrastructure/Briefs/` |
-| Text extraction, profiles, citations | [Documents](architecture/documents.md#extraction) | `src/CivicLens.Application/Documents/ExtractDocument.cs` |
-| Document history and comparisons | [Documents](architecture/documents.md#history) | `src/CivicLens.Core/Documents/DocumentComparison.cs` |
-| Evidence pages under `/Documents` | [Documents](architecture/documents.md#evidence-pages) | `src/CivicLens.Host/Documents/ComparisonPage.razor` |
-| AI queue, budgets, retries, pauses | [Analysis](architecture/analysis.md#behavior) | `src/CivicLens.Application/Analysis/AnalysisWorker.cs` |
-| AI drafting of document-change accounts | [Analysis](architecture/analysis.md#prompt-and-output) | `src/CivicLens.Application/Analysis/DocumentChangeDraftStep.cs` |
-| Planned classification and datasets | [Analysis](architecture/analysis.md#limits-and-planned-work) | none |
-| Statement candidates and the issue gate | [Statements](architecture/statements.md#issue-gate) | `src/CivicLens.Application/Statements/StatementGateStep.cs` |
-| Statement drafting | [Statements](architecture/statements.md#statement-drafting) | `src/CivicLens.Application/Statements/StatementDraftStep.cs` |
-| Gate labels, held-out split, label export | [Statements](architecture/statements.md#gate-labels) | `src/CivicLens.Core/Statements/GateLabelSplit.cs` |
-| Statement review pages and commands | [Statements](architecture/statements.md#statement-review) | `src/CivicLens.Host/Statements/StatementEditor.razor` |
-| Review decisions, roles, concurrency | [Review](architecture/review.md#review-decisions) | `src/CivicLens.Core/Review/ReviewPolicy.cs` |
-| Review cycles, history caps, the shared append step | [Review](architecture/review.md#review-cycles) | `src/CivicLens.Infrastructure/Review/ReviewRecords.cs` |
-| Review queue, search, lists, paging | [Review](architecture/review.md#lists-and-paging) | `src/CivicLens.Application/Review/ListReviewQueue.cs` |
-| Approval check | [Review](architecture/review.md#approval-check) | `src/CivicLens.Application/Review/ApprovalCheck.cs` |
-| Releases, activation, rollback | [Publication](architecture/publication.md#publish) | `src/CivicLens.Application/Publication/PublishRelease.cs` |
-| Release record content and schema | [Publication](architecture/publication.md#release-content) | `src/CivicLens.Publication.Contracts/PublicationRelease.cs` |
-| The Congress rule: day to Congress and session | [Publication](architecture/publication.md#invariants) | `src/CivicLens.Publication.Contracts/CongressCalendar.cs` |
-| Published vote record, builder, and page | [Publication](architecture/publication.md#vote-record) | `src/CivicLens.Publication.Contracts/PublishedVote.cs` |
-| Published relationship record, builder, and page | [Publication](architecture/publication.md#relationship-record) | `src/CivicLens.Publication.Contracts/PublishedRelationship.cs` |
-| Backups, retention, monitoring | [Publication](architecture/publication.md#limits-and-planned-work) | none |
-| Web host, security headers, components | [Host](architecture/host.md#behavior) | `src/CivicLens.Host/Program.cs` |
-| Public Razor component library | [Public site](architecture/public-site.md#behavior) | `src/CivicLens.PublicWeb/CivicLens.PublicWeb.csproj` |
-| Production hosting plan | [Host](architecture/host.md#limits-and-planned-work) | none |
-| MCP plans | [Review](architecture/review.md#limits-and-planned-work), [Publication](architecture/publication.md#limits-and-planned-work) | none |
-| Public views, role, active release rule | [Publication](architecture/publication.md#public-api-views) | `src/CivicLens.Infrastructure/Collection/Migrations/20261116204947_InitialSchema.HandWritten.cs`, `src/CivicLens.Infrastructure/Publication/PublicApiGrants.cs` |
-| Public search service: ingest, index, read API, rate limit | [Search](architecture/search.md#decisions) | `src/CivicLens.PublicApi/PublicApiApp.cs` |
-| Server pages: cache rule, render pipeline, shared files | [Search](architecture/search.md#server-pages) | `src/CivicLens.PublicApi/Pages/ServerPageResponder.cs`, `src/CivicLens.PublicApi/Pages/PageCache.cs` |
-| Public vote routes, vote cursor, views data source, `/v1/release` | [Search](architecture/search.md#api) | `src/CivicLens.PublicApi/Votes/VoteEndpoints.cs`, `src/CivicLens.PublicApi/ActiveRelease/ReleaseEndpoints.cs` |
-| Reader report queue: pull, dismiss, editor panel, close by approval | [Review](architecture/review.md#reader-reports), [Search](architecture/search.md#operational-pull) | `src/CivicLens.Application/Reports/PullReaderReports.cs`, `src/CivicLens.Infrastructure/Reports/PostgresReaderReportStore.cs` |
-| Search ingest of a release | [Search](architecture/search.md#ingest) | `src/CivicLens.PublicApi/Ingest/ReleaseIngest.cs` |
-| Search API routes and errors | [Search](architecture/search.md#api) | `src/CivicLens.PublicApi/Search/SearchEndpoints.cs` |
-| Officials file of a release | [Publication](architecture/publication.md#release-content) | `src/CivicLens.Application/Publication/PublicationOfficials.cs` |
-| Public site theme, layout rules, and standing page rules | [Public site](architecture/public-site.md#decisions) | `src/CivicLens.PublicWeb/wwwroot/css/theme.css` |
-| Reader flow matrix and component inventory | [Public site](architecture/public-site.md#behavior) | `src/CivicLens.PublicWeb/Components/` |
-| Server sitemap and robots file from the views | [Public site](architecture/public-site.md#invariants) | `src/CivicLens.PublicApi/Sitemap/SitemapEndpoints.cs` |
-| Pending work, decisions, and work queue | [Roadmap](roadmap.md) | none |
-| Connected Records pilot and delivery plan | [Connected Records](connected-records.md), [pipeline](connected-records/pipeline.md), [evaluation](connected-records/evaluation.md) | none |
-| Commands and procedures | [Operations](operations.md) | `src/CivicLens.Host/Program.cs` |
