@@ -41,11 +41,14 @@
     <header class="public-header">
         <a class="public-brand" href="@(RootPath + PublicationProtocol.HomePath)"><BrandMark />Civic Lens</a>
         <nav class="public-nav" aria-label="Site">@NavLinks(PublicSections.Header)</nav>
-        <form class="public-search" role="search" aria-label="Search the site" action="@(RootPath + PublicationProtocol.SearchPagePath)" method="get">
-            <label class="visually-hidden" for="site-search">Search the site</label>
-            <Icon Name="IconName.Search" />
-            <input id="site-search" type="search" name="q" maxlength="200" placeholder="Search bills, votes, people" />
-        </form>
+        @if (!IsHome)
+        {
+            <form class="public-search" role="search" aria-label="Search the site" action="@(RootPath + PublicationProtocol.SearchPagePath)" method="get">
+                <label class="visually-hidden" for="site-search">Search the site</label>
+                <Icon Name="IconName.Search" />
+                <input id="site-search" type="search" name="q" maxlength="@SearchResultsPage.MaximumTextLength" placeholder="Search topics, bills, people" />
+            </form>
+        }
         <div class="your-members" data-your-members hidden>
             <a href="@(RootPath + PublicationProtocol.YourMembersPath)">Your members</a>
             <button type="button" data-forget-members>Forget</button>
@@ -88,6 +91,7 @@
     private PublicTrail? trail;
     private MembersStripSlot? membersStrip;
     private readonly GlossaryPageUse glossaryUse = new();
+    private bool IsHome => CanonicalPath == string.Empty;
 
     /// <summary>Set by the server page frame, which renders every page. Each page shows the freshness line of its context.</summary>
     [CascadingParameter] private ServerPageContext Context { get; set; } = default!;
@@ -125,7 +129,7 @@
     {
         documentTitle = PublicHead.DocumentTitle(Title, Page, PageCount);
         description = PublicHead.Description(Description);
-        trail = CanonicalPath == string.Empty ? null : PublicSections.Trail(Section, Title, CanonicalPath, Record?.Kind ?? TrailKind, Record?.ShortName ?? TrailName);
+        trail = IsHome ? null : PublicSections.Trail(Section, Title, CanonicalPath, Record?.Kind ?? TrailKind, Record?.ShortName ?? TrailName);
         if (trail is not null && TrailParent is { } parent) trail = trail with { Parents = [.. trail.Parents, parent] };
         membersStrip = Services.GetService<MembersStripSlot>();
         canonicalUrl = CanonicalPath is null ? null : Services.GetService<PublicBaseUrl>()?.Join(CanonicalPath);

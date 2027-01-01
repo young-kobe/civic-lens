@@ -22,7 +22,7 @@ public sealed class PublicFoundationTests
         var navigationForms = document.QuerySelectorAll("nav[aria-label='Site']");
         Assert.Equal(2, navigationForms.Length);
         Assert.All(navigationForms, navigation =>
-            Assert.Equal(["Officials", "Issues", "Statements", "Bills", "Votes", "Search"], navigation.QuerySelectorAll("a").Select(link => link.TextContent)));
+            Assert.Equal(["Issues", "Officials", "Statements", "Bills", "Votes", "Search"], navigation.QuerySelectorAll("a").Select(link => link.TextContent)));
         Assert.Equal(["Executive actions", "Compare parties", "How the counts work", "Glossary", "About", "Report a problem with this page"],
             document.QuerySelectorAll("nav[aria-label='Footer'] a").Select(link => link.TextContent));
         Assert.Empty(document.QuerySelectorAll("footer > :not(nav)"));

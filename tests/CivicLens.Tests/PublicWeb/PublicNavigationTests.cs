@@ -44,7 +44,7 @@ public sealed class PublicNavigationTests
         foreach (var nav in page.QuerySelectorAll("header nav"))
         {
             Assert.Equal(
-                [Root + PublicationProtocol.OfficialsPagePath, Root + PublicationProtocol.FacetsPath, Root + "statements.html",
+                [Root + PublicationProtocol.FacetsPath, Root + PublicationProtocol.OfficialsPagePath, Root + "statements.html",
                  Root + "bills.html", Root + "votes.html", Root + "search.html"],
                 nav.QuerySelectorAll("a").Select(link => link.GetAttribute("href")));
             Assert.Null(nav.QuerySelector("[aria-current]"));

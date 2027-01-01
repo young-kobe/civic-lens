@@ -1,8 +1,8 @@
 # Civic Lens
 
-Civic Lens helps people check what U.S. officials said and did against the original records.
-Readers can follow a statement to a related bill or vote and inspect the cited evidence.
-The site also covers executive actions, document changes and weekly briefs.
+Start with an issue. Check who acted and what changed in the U.S. government.
+Search statements, bills, votes and executive actions. Open the original records.
+You can also find officials by name or ZIP and read document changes and weekly briefs.
 
 **[Connected Records](docs/connected-records.md)** is the active project.
 The private pilot tests when a vote supports a link to a statement.

@@ -298,8 +298,24 @@ public sealed class HomePageTests
         Assert.Equal([VoteWords.SplitBadge, VoteWords.PartiesAgreedBadge, null, VoteWords.SplitBadge], rows.Select(row => row.QuerySelector(".badge")?.TextContent));
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("https://api.civic-lens.test")]
+    public async Task TopicSearchWorksWithoutALocationOrIssueTagAndKeepsZipSeparate(string? browserApiUrl)
+    {
+        var page = await RenderAsync(new(7, null, [], null), browserApiUrl);
+
+        var search = Assert.Single(page.QuerySelectorAll("form[role=search]"));
+        Assert.Equal(Root + PublicationProtocol.SearchPagePath, search.GetAttribute("action"));
+        Assert.Equal("get", search.GetAttribute("method"));
+        Assert.Equal("q", Assert.Single(search.QuerySelectorAll("[name]")).GetAttribute("name"));
+        Assert.NotNull(search.QuerySelector("button[type=submit]"));
+        if (browserApiUrl is not null)
+            Assert.True(ListPageRender.Precedes(search, page.QuerySelector("input[name=zip]")!));
+    }
+
     [Fact]
-    public async Task ReadersCanStartWithStatementsOrIssuesAndFollowTheFeaturedVoteToItsRecord()
+    public async Task ReadersCanBrowseIssuesAndOfficialsAndFollowTheFeaturedVoteToItsRecord()
     {
         var page = await RenderAsync(new(7, Featured, RecentVotes(PublishedVoteAlignment.Split), null)
         {
@@ -307,7 +323,7 @@ public sealed class HomePageTests
         });
 
         var browse = page.QuerySelectorAll(".home-browse a");
-        Assert.Equal([Root + PublicationProtocol.OfficialsPagePath, Root + "statements.html"], browse.Select(link => link.GetAttribute("href")));
+        Assert.Equal([Root + PublicationProtocol.FacetsPath, Root + PublicationProtocol.OfficialsPagePath], browse.Select(link => link.GetAttribute("href")));
         Assert.True(ListPageRender.Precedes(page.QuerySelector(".home-issues")!, page.QuerySelector(".home-votes")!));
         Assert.Equal(Root + PublicationProtocol.RecordPagePath(Featured.RecordId), page.QuerySelector(".home-featured h2 a")!.GetAttribute("href"));
         Assert.Null(page.QuerySelector(".home-featured .party-bar, .vote-map, .home-breakers, .home-executive"));

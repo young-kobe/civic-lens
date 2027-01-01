@@ -28,8 +28,8 @@ public static class PublicSections
     /// <summary>The main links are the same on desktop and mobile. The search field replaces the Search link on desktop.</summary>
     public static readonly IReadOnlyList<NavLink> Header =
     [
-        new(PublicSection.Officials, "Officials", PublicationProtocol.OfficialsPagePath),
         new(PublicSection.Issues, "Issues", PublicationProtocol.FacetsPath),
+        new(PublicSection.Officials, "Officials", PublicationProtocol.OfficialsPagePath),
         new(PublicSection.Statements, "Statements", PublicationProtocol.ListPagePath(PublishedRecordKind.Statement)),
         new(PublicSection.Bills, "Bills", PublicationProtocol.ListPagePath(PublishedRecordKind.Action)),
         new(PublicSection.Votes, "Votes", PublicationProtocol.ListPagePath(PublishedRecordKind.Vote)),

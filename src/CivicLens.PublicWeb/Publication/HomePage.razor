@@ -1,16 +1,24 @@
 @using CivicLens.Publication.Contracts
 
-<PublicPage Section="null" CanonicalPath="" Title="Civic Lens" Description="Civic Lens collects what officials say and do, with the sources and the exact text that each record cites." RootPath="@RootPath">
+<PublicPage Section="null" CanonicalPath="" Title="Civic Lens" Description="Search by topic to see what U.S. officials said and did. Check the original statements, bills, votes and executive actions." RootPath="@RootPath">
     <Hero>
         <div class="home-hero">
             <div class="home-intro">
-                <h1>See what your members of Congress said and did.</h1>
-                <p class="home-lead">Read a statement, check the bill and see how your members voted. Each record links to its source.</p>
+                <h1>What issue are you following?</h1>
+                <p class="home-lead">See what officials said, how they voted and what became law. Check the original sources.</p>
+                <form class="search-box" role="search" aria-label="Search records" action="@(RootPath + PublicationProtocol.SearchPagePath)" method="get">
+                    <label class="visually-hidden" for="site-search">Search by topic, bill number or name</label>
+                    <input id="site-search" type="search" name="q" maxlength="@SearchResultsPage.MaximumTextLength" placeholder="Topic or name" />
+                    <Button Type="submit" Variant="ButtonVariant.Primary">Search</Button>
+                </form>
+                <p class="home-browse">
+                    <a href="@(RootPath + PublicationProtocol.FacetsPath)">Browse issues</a>
+                    <a href="@(RootPath + PublicationProtocol.OfficialsPagePath)">Find an official</a>
+                </p>
                 @if (BrowserApiUrl is not null)
                 {
                     <ZipLookupForm BrowserApiUrl="@BrowserApiUrl" RootPath="@RootPath" InputId="@ZipInputId" />
                 }
-                <p class="home-browse">You can also <a href="@(RootPath + PublicationProtocol.OfficialsPagePath)">browse all officials</a> or <a href="@(RootPath + PublicationProtocol.ListPagePath(PublishedRecordKind.Statement))">read statements</a>.</p>
             </div>
             @if (Data.FeaturedVote is { } featured)
             {
@@ -87,7 +95,7 @@
             @if (Data.Issues.Length > 0)
             {
                 <section class="home-issues" aria-labelledby="home-issues-title">
-                    <h2 id="home-issues-title">Start with an issue</h2>
+                    <h2 id="home-issues-title">Issues in Congress</h2>
                     <IssueTileList Issues="Data.Issues" RootPath="@RootPath" />
                 </section>
             }
