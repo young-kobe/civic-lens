@@ -12,7 +12,6 @@ public static class VoteMapWords
     public const string ByVote = "By vote";
     public const string ByParty = "By party";
     public const string PartyBreaks = "Party breaks";
-    public const string OpenFullMap = "Open the full map";
     public const string BackToVote = "Back to the vote page";
     public const string RecordedVotesOnly = "This map shows recorded votes only. It makes no predictions and gives no ratings.";
     public const string SourceFold = "Where the data comes from";
@@ -39,10 +38,6 @@ public static class VoteMapWords
     public static string Intro(PublishedChamber chamber) => chamber == PublishedChamber.Senate
         ? "Each state holds its two Senate seats, filled by how each senator voted. The first senator in the record takes the left half and the first tile."
         : "Each shape is one House seat, filled by how its member voted.";
-
-    /// <summary>The label of the shapes alone, as Home draws them: the intro, then the count of each mark in use.</summary>
-    public static string CompactDescription(PublishedChamber chamber, IEnumerable<(VoteMapMark Mark, int Count)> legend) =>
-        $"{Heading}. {Intro(chamber).TrimEnd('.')}: {string.Join(", ", legend.Select(entry => $"{entry.Count} {VoteMapMarks.Label(entry.Mark)}"))}.";
 
     /// <summary>The note under the legend heading in the party color mode. The total names delegate circles when the map draws one, as the vote legend note does.</summary>
     public static string PartyLegendNote(int total, bool withDelegates) =>
@@ -73,11 +68,10 @@ public static class VoteMapWords
         $"{UsStates.NameOf(member.State!)}, {UsStates.HouseOfficeByNonStateCode[member.State!]}";
 
     /// <summary>The hover text of a seat: the seat, then the member, party, and cast, or the no-member words.</summary>
-    public static string Describe(VoteMapSeat seat, bool includePartyLine) => seat.Member is { } member
-        ? $"{SeatName(seat)}: {Member(member, includePartyLine)}"
+    public static string Describe(VoteMapSeat seat) => seat.Member is { } member
+        ? $"{SeatName(seat)}: {Member(member)}"
         : $"{SeatName(seat)}: {VoteMapMarks.NoMember}";
 
-    public static string Member(VoteMemberData member, bool includePartyLine = false) =>
-        $"{member.Name}, {member.PartyLabel}, {PlainVoteWords.Cast(member.Cast)}"
-        + (includePartyLine ? $". {VotePageView.MemberPartyLine(member.BreaksParty, member.Party)}" : "");
+    public static string Member(VoteMemberData member) =>
+        $"{member.Name}, {member.PartyLabel}, {PlainVoteWords.Cast(member.Cast)}. {VotePageView.MemberPartyLine(member.BreaksParty, member.Party)}";
 }

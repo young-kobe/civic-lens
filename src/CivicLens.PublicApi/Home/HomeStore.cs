@@ -71,6 +71,7 @@ public sealed class HomeStore(NpgsqlDataSource views)
                              min(signed_on) OVER (PARTITION BY kind) AS oldest_signed_on,
                              row_number() OVER (PARTITION BY kind ORDER BY signed_on DESC, record_id) AS newest
                         FROM public_api.executive_actions
+                        WHERE @includeExecutiveActions
                  ) e
                 WHERE e.newest = 1
           ) s ON TRUE
@@ -84,11 +85,12 @@ public sealed class HomeStore(NpgsqlDataSource views)
         """;
 
     /// <summary>Reads the home answer. Null means there is no active release.</summary>
-    public async Task<HomeAnswer?> ReadAsync(CancellationToken cancellationToken)
+    public async Task<HomeAnswer?> ReadAsync(bool includeExecutiveActions, CancellationToken cancellationToken)
     {
         await using var connection = await views.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
         await using var command = new NpgsqlCommand(Sql, connection, transaction);
+        command.Parameters.AddWithValue("includeExecutiveActions", includeExecutiveActions);
         command.Parameters.AddWithValue("chambers", Enum.GetNames<PublishedChamber>());
         command.Parameters.AddWithValue("kinds", PublishedVoteKindExtensions.SubstantiveNames());
         command.Parameters.AddWithValue("take", PublishedCountRules.HomeVotesPerChamber);

@@ -7,7 +7,6 @@ using CivicLens.Publication.Contracts;
 using CivicLens.PublicWeb.Publication;
 using CivicLens.Tests.Infrastructure.Collection;
 using CivicLens.Tests.PublicApi.Officials;
-using Microsoft.Extensions.Logging;
 
 namespace CivicLens.Tests.PublicApi.Votes;
 
@@ -22,14 +21,14 @@ public sealed class VoteMapPageEndpointsTests(PostgresCollection postgres)
 
     private static SeededTerm Term(string state, int district) => new("Representative", "Representative", "2025-01-03") { State = state, District = district };
 
-    private async Task<ApiHost> StartAsync(bool withSeats = true, ILoggerProvider? logs = null, bool everyMemberNamed = true, bool withBrowserApi = false)
+    private async Task<ApiHost> StartAsync(bool withSeats = true, bool withBrowserApi = false)
     {
-        var host = await ApiHost.StartAsync(postgres, options => options with { PublicBaseUrl = BaseUrl, BrowserApiUrl = withBrowserApi ? BrowserApiUrl : null }, logProvider: logs);
+        var host = await ApiHost.StartAsync(postgres, options => options with { PublicBaseUrl = BaseUrl, BrowserApiUrl = withBrowserApi ? BrowserApiUrl : null });
         await ViewsSeed.ActivateReleaseAsync(host.OperationalDatabase, 1, new DateTimeOffset(2026, 6, 2, 0, 0, 0, TimeSpan.Zero));
         await ViewsSeed.AddVotesAsync(host.OperationalDatabase, House);
         await OfficialsSeed.AddOfficialsAsync(host.OperationalDatabase,
-            [.. new[] { new SeededOfficial("p0", "Ann Able", withSeats ? [Term("CA", 12)] : []), new SeededOfficial("p1", "Ben Baker", withSeats ? [Term("TX", 1)] : []),
-                new SeededOfficial("p2", "Cy Cole", withSeats ? [Term("TX", 2)] : []), new SeededOfficial("p3", "Di Dole", withSeats ? [Term("AK", 0)] : []) }.Take(everyMemberNamed ? 4 : 3)]);
+            [new SeededOfficial("p0", "Ann Able", withSeats ? [Term("CA", 12)] : []), new SeededOfficial("p1", "Ben Baker", withSeats ? [Term("TX", 1)] : []),
+                new SeededOfficial("p2", "Cy Cole", withSeats ? [Term("TX", 2)] : []), new SeededOfficial("p3", "Di Dole", withSeats ? [Term("AK", 0)] : [])]);
         await ViewsSeed.ExecuteAsync(host.OperationalDatabase, $"""
             UPDATE vote_member_list_entries SET party = CASE person_id WHEN 'p0' THEN 'Democrat' WHEN 'p1' THEN 'Democrat' ELSE 'Republican' END WHERE list_id = '{House.RecordId}';
             """);
@@ -109,44 +108,16 @@ public sealed class VoteMapPageEndpointsTests(PostgresCollection postgres)
     }
 
     [Fact]
-    public async Task TheHomeRouteDrawsTheFeaturedMapFromTheSameReleaseAndLinksToThePublicAddressOfTheMapPage()
+    public async Task HomeLinksTheFeaturedVoteWithoutReadingTheMapOrPartyBoards()
     {
         await using var host = await StartAsync();
+        await ViewsSeed.ExecuteAsync(host.OperationalDatabase,
+            "REVOKE SELECT ON public_api.vote_members, public_api.official_vote_parties FROM civic_lens_public");
 
         var page = await GetPageAsync(host, "/");
 
-        Assert.Equal(1, page.QuerySelectorAll(".home-featured .vote-map[data-compact]").Length);
-        var href = page.QuerySelector(".home-featured-map-link")!.GetAttribute("href")!;
-        Assert.Equal(Root(PublicationProtocol.VoteMapPagePath(House.RecordId)), href);
-        using var map = await host.Client.GetAsync(new Uri(href).PathAndQuery);
-        Assert.Equal(HttpStatusCode.OK, map.StatusCode);
-        Assert.Contains("1 Yes, 2 No, 1 Not voting, 431 No member in the record", page.QuerySelector(".home-featured .vote-map-shapes")!.GetAttribute("aria-label"));
-        Assert.Null(page.QuerySelector(".home-breakers"));
-    }
-
-    [Fact]
-    public async Task TheHomeRouteWithoutSeatsKeepsTheFeaturedVoteAndOmitsTheMap()
-    {
-        await using var host = await StartAsync(withSeats: false);
-
-        var page = await GetPageAsync(host, "/");
-
-        Assert.NotNull(page.QuerySelector(".home-featured h2"));
-        Assert.Null(page.QuerySelector(".home-featured .vote-map"));
-        Assert.Null(page.QuerySelector(".home-featured-map-link"));
-    }
-
-    [Fact]
-    public async Task TheHomeRouteLogsAWarningWithTheRecordIdWhenItLeavesOutTheFeaturedMap()
-    {
-        var logs = new CapturedLogs();
-        await using var host = await StartAsync(logs: logs, everyMemberNamed: false);
-
-        var page = await GetPageAsync(host, "/");
-
-        Assert.NotNull(page.QuerySelector(".home-featured h2"));
-        Assert.Null(page.QuerySelector(".home-featured .vote-map"));
-        Assert.Contains(logs.Lines, line => line.Contains(House.RecordId, StringComparison.Ordinal) && line.Contains("has no official name", StringComparison.Ordinal));
+        Assert.Equal(Root(PublicationProtocol.RecordPagePath(House.RecordId)), page.QuerySelector(".home-featured h2 a")!.GetAttribute("href"));
+        Assert.Null(page.QuerySelector(".vote-map"));
     }
 
     private static string Root(string path) => "https://civic-lens.test/" + path;

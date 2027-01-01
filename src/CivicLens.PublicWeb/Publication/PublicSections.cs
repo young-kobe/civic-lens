@@ -25,25 +25,22 @@ public static class PublicSections
 
     public static RecordList ListOf(PublishedRecordKind kind) => RecordLists.Single(list => list.Kind == kind);
 
-    /// <summary>The header of every page and of its Menu sheet, in the order of the mockup. Each kind link leads to the list page of its kind.
-    /// Search comes last, because the mockup holds no Search link and a link after the sections keeps their approved order.
-    /// Search is narrow-only, because the header search box shows at 1280 px and wider.</summary>
+    /// <summary>The main links are the same on desktop and mobile. The search field replaces the Search link on desktop.</summary>
     public static readonly IReadOnlyList<NavLink> Header =
     [
-        new(PublicSection.Officials, "Officials", PublicationProtocol.OfficialsPagePath),
         new(PublicSection.Issues, "Issues", PublicationProtocol.FacetsPath),
-        new(PublicSection.Votes, "Votes", PublicationProtocol.ListPagePath(PublishedRecordKind.Vote)),
-        new(PublicSection.Bills, "Bills", PublicationProtocol.ListPagePath(PublishedRecordKind.Action)),
+        new(PublicSection.Officials, "Officials", PublicationProtocol.OfficialsPagePath),
         new(PublicSection.Statements, "Statements", PublicationProtocol.ListPagePath(PublishedRecordKind.Statement)),
-        new(PublicSection.ExecutiveActions, "Executive actions", PublicationProtocol.ListPagePath(PublishedRecordKind.ExecutiveAction)),
-        new(PublicSection.Boards, "Compare parties", PublicationProtocol.BoardsPagePath),
+        new(PublicSection.Bills, "Bills", PublicationProtocol.ListPagePath(PublishedRecordKind.Action)),
+        new(PublicSection.Votes, "Votes", PublicationProtocol.ListPagePath(PublishedRecordKind.Vote)),
         new(PublicSection.Search, "Search", PublicationProtocol.SearchPagePath, NarrowOnly: true)
     ];
 
-    /// <summary>The header link of the section that holds a public path: the link of the page itself, or of the folder that holds its pages,
-    /// such as <c>officials/{id}.html</c> under Officials. Null when no header section holds the path, such as a record page.</summary>
-    public static NavLink? SectionOf(string publicPath) => Header.FirstOrDefault(link =>
-        publicPath == link.Path || publicPath.StartsWith(System.IO.Path.GetFileNameWithoutExtension(link.Path) + "/", StringComparison.Ordinal));
+    /// <summary>The navigation link of the section that holds a public path: the link of the page itself, or of the folder that holds its pages,
+    /// such as <c>officials/{id}.html</c> under Officials. Null when no section holds the path, such as a record page.</summary>
+    public static NavLink? SectionOf(string publicPath) => Header.Concat(Footer).FirstOrDefault(link =>
+        link.Section is not null &&
+        (publicPath == link.Path || publicPath.StartsWith(System.IO.Path.GetFileNameWithoutExtension(link.Path) + "/", StringComparison.Ordinal)));
 
     /// <summary>The old all records list. It is outside the header, and it names its own page in the trail.</summary>
     private static readonly NavLink AllRecords = new(PublicSection.AllRecords, "Votes and bills", PublicationProtocol.AllRecordsPagePath(1));
@@ -55,6 +52,8 @@ public static class PublicSections
 
     public static readonly IReadOnlyList<NavLink> Footer =
     [
+        new(PublicSection.ExecutiveActions, "Executive actions", PublicationProtocol.ListPagePath(PublishedRecordKind.ExecutiveAction)),
+        new(PublicSection.Boards, "Compare parties", PublicationProtocol.BoardsPagePath),
         Method,
         new(PublicSection.Glossary, "Glossary", PublicationProtocol.GlossaryPagePath),
         new(PublicSection.About, "About", PublicationProtocol.AboutPagePath),
@@ -79,7 +78,7 @@ public static class PublicSections
         return new([home, new(link.Text, link.Path)], title);
     }
 
-    /// <summary>The header section of a record page. A kind with no header link marks none.</summary>
+    /// <summary>The navigation section of a record page. A kind with no section marks none.</summary>
     public static PublicSection? OfRecord(PublishedRecordKind kind) => kind switch
     {
         PublishedRecordKind.Vote => PublicSection.Votes,

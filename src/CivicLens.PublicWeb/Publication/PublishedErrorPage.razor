@@ -14,7 +14,7 @@
     [Parameter, EditorRequired] public string Description { get; set; } = string.Empty;
     [Parameter, EditorRequired] public string Lede { get; set; } = string.Empty;
     [Parameter, EditorRequired] public string RootPath { get; set; } = string.Empty;
-    /// <summary>The header section that the page marks as current. Null marks none.</summary>
+    /// <summary>The navigation section that the page marks as current. Null marks none.</summary>
     [Parameter] public PublicSection? Section { get; set; }
     /// <summary>More ways back, under the home page button.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }

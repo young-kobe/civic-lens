@@ -1,20 +1,22 @@
 # Phase 3. Reader test
 
-Can a reader explain the decision, its limits and the evidence?
-Keep the existing Mosaic v2 layout and server-rendered navigation.
-Test the evidence first. A change to the header or Home needs a separate reader problem.
+Can a reader tell what changed on an issue and what the records leave open?
+Use the existing site. A reader can start without knowing an official or a bill number.
 
 ## Three-layer progressive disclosure
 
-1. **What happened.** Start with the event, date and official. State the limit in one visible sentence.
+1. **What happened.** Lead with the decision and its limit. Show dated steps in order.
+   Name who acted. Mark proposals, votes, laws and verified effects separately.
 2. **Check each step.** Link the exact quote, bill passage, motion and recorded vote to the original sources.
    Explain what a Yea did. Identify the speaker separately from the office that published the quote.
 3. **Check the record.** Put revisions, cutoff, method and review details in an expandable section.
    Keep the AI label and the limit beside the text they qualify.
 
-## What the mockups demonstrate
+## Reader prototype
 
-Use one static prototype with three cases. Keep the answer before the source card on small screens.
+Open `artifacts/connected-records-reader.html` in the maintainer's checkout. This local prototype stays out of Git.
+If it is missing, build one static page from the [development cases](experiments/evidence-trials/cases.json) before testing.
+Use the three cases below. On small screens, put the answer before the source card.
 
 | Case | What a reader must see |
 |---|---|
@@ -22,7 +24,6 @@ Use one static prototype with three cases. Keep the answer before the source car
 | Package or procedure | Name the scope of the vote. A whole-bill vote cannot show a separate vote on one section. Show a direct amendment vote first if one exists. |
 | Insufficient evidence | Identify the missing record. For example, unanimous consent gives no individual cast. Never expose private candidates. |
 
-Use the [development cases](../connected-records.md#first-assignment).
 Check 360 and 1280 px, both themes, keyboard use and console errors.
 Keep the answer, navigation and source links usable without JavaScript.
 
@@ -31,7 +32,7 @@ Keep the answer, navigation and source links usable without JavaScript.
 Before a public build, ask six first-time readers without specialist backgrounds to try all three cases.
 Include a mobile view and one labeled AI summary.
 
-- What did the vote decide? Does the page establish support for this provision?
+- What changed? What did the vote decide about this provision?
 - Which evidence is missing?
 - Which part did a computer write?
 - Can you open the original source?

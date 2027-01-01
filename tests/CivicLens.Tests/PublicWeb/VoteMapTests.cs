@@ -70,33 +70,6 @@ public sealed class VoteMapTests
         Assert.Equal("", rows.Single(row => row.Children[0].TextContent == "Texas district 23").Children[4].TextContent);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    [InlineData(null)]
-    public async Task CompactMapKeepsItsTitleAndRendersNoPartyBreakControlOrRings(bool? breaksParty)
-    {
-        var member = Member("o1", "Ada Able", "Aye", "Democrat", "MA", 7) with { BreaksParty = breaksParty };
-        var map = VoteMapData.Of(House(member))!;
-        var page = await ListPageRender.RenderPageAsync<VoteMap>(new Dictionary<string, object?>
-        {
-            [nameof(VoteMap.Data)] = map,
-            [nameof(VoteMap.RollCall)] = 308,
-            [nameof(VoteMap.RootPath)] = Root,
-            [nameof(VoteMap.Compact)] = true,
-            [nameof(VoteMap.ColorModes)] = true
-        });
-
-        Assert.Null(page.QuerySelector("[data-party-breaks], [data-party-breaks-key], .vote-map-party-break-halo, .vote-map-party-break-ring"));
-        var shapes = page.QuerySelector(".vote-map-shapes")!;
-        Assert.Equal("img", shapes.GetAttribute("role"));
-        Assert.Equal("false", shapes.GetAttribute("focusable"));
-        Assert.Null(shapes.QuerySelector("a"));
-        var seat = Seat(page, "shapes", "Massachusetts district 7");
-        Assert.False(seat.HasAttribute("fill-opacity"));
-        Assert.Equal("Massachusetts district 7: Ada Able, Democrat, Yes (Aye)", seat.QuerySelector("title")!.TextContent);
-    }
-
     [Fact]
     public async Task ASenateStateSplitsInTwoInThePositionOrderOfTheVoteMembersInBothViews()
     {

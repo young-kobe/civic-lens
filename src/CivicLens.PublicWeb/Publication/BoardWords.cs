@@ -18,7 +18,7 @@ public static class BoardWords
     public static string ListDescription(PublishedChamber chamber, string party) =>
         $"{PublishedPartyNames.PartyOf(chamber, party)} ranked by their share of split votes cast against most {PublishedPartyNames.Members(party)}, with the count and base of each.";
 
-    /// <summary>The heading of the delegate list of a House board, on the boards page, the full board page and Home.</summary>
+    /// <summary>The heading of the delegate list of a House board, on the boards page and the full board page.</summary>
     public const string DelegatesTitle = "Delegates and the Resident Commissioner";
 
     /// <summary>Why delegates rank apart from voting members. The fact comes from the glossary entry "delegate".</summary>

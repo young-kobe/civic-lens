@@ -352,20 +352,9 @@ public sealed class PublicPageReadingGradeTests
             new string((char)('a' + index), 64), new(2026, 3, 2), chamber, "Published vote", "AI label", PublishedTextOrigin.Model, "Passed",
             VotePageView.ChamberBar(chamber, 216, 214, 0, 5, VoteThreshold.None), "Current bill line.")
         { Alignment = PublishedVoteAlignment.Split }).ToArray();
-        static BoardPanelData Board(PublishedChamber chamber, string party, string name, int cast, int breaks) =>
-            new(chamber, party, 119, null, new DateOnly(2026, 9, 16), true, [new(PublicationProtocol.OfficialPagePath(name), name, null, cast, breaks)]);
-        BoardPanelData[] fourBoards =
-        [
-            Board(PublishedChamber.House, "Democrat", "Henry Cuellar", 254, 160), Board(PublishedChamber.House, "Republican", "Brian Fitzpatrick", 250, 40) with
-            { Delegates = [new(PublicationProtocol.OfficialPagePath("james-moylan"), "James Moylan", "Delegate for Guam", 51, 26)] },
-            Board(PublishedChamber.Senate, "Democrat", "John Fetterman", 337, 66), Board(PublishedChamber.Senate, "Republican", "Lisa Murkowski", 341, 58)
-        ];
         var home = new HomePageData(7, featured, recent, new(new string('f', 64), "Published brief", PublishedWording.ModelBrief, PublishedTextOrigin.Model))
         {
-            Issues = [new("health", "Health", 119, 3, 12)],
-            ExecutiveActions = [new(PublishedExecutiveActionKind.Notice, 4, new string('c', 64), "Newest notice title", new(2026, 5, 31), new(2025, 1, 20))],
-            FeaturedVoteDetail = VoteDetailPageFixture.Vote() with { Members = [MapMember("Ada Able", "Aye", "Democrat", "MA", 7), MapMember("Ben Baker", "Nay", "Republican", "TX", 1)] },
-            Boards = fourBoards
+            Issues = [new("health", "Health", 119, 3, 12)]
         };
         var official = new OfficialPageData(7, "p1", "Ann Able", PublishedOfficeKind.Representative, "House", "MA", 7, "Democrat", null, new(2027, 1, 3), null)
         {
@@ -475,7 +464,7 @@ public sealed class PublicPageReadingGradeTests
             ("maps empty", Page<MapsPage>(With("Data", maps with { Members = [], Seats = [] })), []),
             ("maps refused", Page<MapsPage>(With("Data", maps with { Members = [], Seats = [], Filter = RecordListFilter.Refused("congress", ("congress", "soon")) })), ["soon"]),
             ("home", Page<HomePage>(With("Data", home, ("BrowserApiUrl", "https://api.civic-lens.test"))),
-                ["Published", "Newest notice", "Health", "Current bill line", "Henry Cuellar", "James Moylan", "John Fetterman", "Lisa Murkowski", "Ada Able", "Ben Baker"]),
+                ["Published", "Health", "Current bill line"]),
             ("home empty", Page<HomePage>(With("Data", new HomePageData(7, null, [], null))), []),
             ("officials", Page<OfficialsPage>(With("Data", new OfficialsPageData(7, 542, [], RecordListFilter.Of(null, null), null))), []),
             ("officials filtered", Page<OfficialsPage>(With("Data", new OfficialsPageData(7, 542, [], RecordListFilter.Of(null, null, ("name", "zzq")), null))), []),

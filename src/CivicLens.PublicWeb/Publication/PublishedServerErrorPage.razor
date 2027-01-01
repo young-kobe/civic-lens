@@ -12,6 +12,6 @@
     public const string Lede = "Civic Lens could not load this page right now. Please try again in a few minutes.";
 
     [Parameter, EditorRequired] public string RootPath { get; set; } = string.Empty;
-    /// <summary>The header link of the section of the page that failed. Null when the page is in no header section, such as a record page.</summary>
+    /// <summary>The navigation link for the failed section. Null for a page outside a section, such as a record.</summary>
     [Parameter] public PublicSections.NavLink? SectionLink { get; set; }
 }

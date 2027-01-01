@@ -13,7 +13,7 @@ namespace CivicLens.PublicApi.Votes;
 /// The detail already reads the source texts, so the member read does not read them again. The name, statement, and party line reads go out as one batch.
 /// The party line of each member comes from <c>public_api.member_votes.breaks_party</c>, the one owner of the break rule for both chambers.
 /// A Senate vote takes its party counts from its member list; see <see cref="SenatePartyTallies"/>.
-/// Only the record page shows the correction banner, so only <see cref="ReadRecordPageAsync"/> reads the corrections. Home and the map page do not.
+/// Only the record page shows the correction banner, so only <see cref="ReadRecordPageAsync"/> reads the corrections. The map page does not.
 /// </summary>
 public sealed class VotePageReader(VoteStore votes, CorrectionHistoryStore corrections, NpgsqlDataSource views)
 {

@@ -146,27 +146,6 @@ public sealed class ServerPageTests(PostgresCollection postgres)
     }
 
     [Fact]
-    public async Task AHeldReleaseAnswers304WithoutReadingTheLazyParameters()
-    {
-        await using var views = NpgsqlDataSource.Create("Host=unused.invalid");
-        await using var services = new ServiceCollection().AddLogging().BuildServiceProvider();
-        var cache = new PageCache(TestCodeVersion.Sha, BaseUrl);
-        var responder = new ServerPageResponder(new ActiveReleaseReader(views), cache, new PageRenderer(services, services.GetRequiredService<ILoggerFactory>()));
-        var context = new DefaultHttpContext();
-        context.Request.Headers.IfNoneMatch = cache.ETag(9).ToString();
-        var reads = 0;
-
-        var response = await responder.RespondAsync<BrokenPage>(context, StatusCodes.Status200OK, 9, () =>
-        {
-            reads++;
-            return Task.FromResult<IReadOnlyDictionary<string, object?>>(new Dictionary<string, object?>());
-        }, default);
-
-        Assert.Equal(StatusCodes.Status304NotModified, Assert.IsAssignableFrom<IStatusCodeHttpResult>(response).StatusCode);
-        Assert.Equal(0, reads);
-    }
-
-    [Fact]
     public async Task APageOfAnEarlierReleaseShowsNoFreshnessLineInsteadOfTheDaysOfTheActiveRelease()
     {
         await using var host = await StartAsync();
@@ -319,7 +298,8 @@ public sealed class ServerPageTests(PostgresCollection postgres)
 
         Assert.Contains("data-zip-api=\"https://api.civic-lens.test\"", html);
         Assert.Contains("Find my members", html);
-        Assert.Contains("browse all officials", html);
+        var officials = BaseUrl.Join(PublicationProtocol.OfficialsPagePath);
+        Assert.Equal("Find an official", Parse(html).QuerySelector($"main a[href='{officials}']")!.TextContent);
     }
 
     [Fact]

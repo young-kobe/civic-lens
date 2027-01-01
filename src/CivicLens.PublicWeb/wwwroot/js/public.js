@@ -838,7 +838,7 @@
 
     document.querySelectorAll("table[data-paged]").forEach(initPaged);
     document.querySelectorAll("form[data-member-finder]").forEach(initMemberFinder);
-    document.querySelectorAll("[data-vote-map]:not([data-compact])").forEach(initVoteMapView);
+    document.querySelectorAll("[data-vote-map]").forEach(initVoteMapView);
     document.querySelectorAll("[data-report-api]").forEach(initReportForm);
     const rememberedMembers = initRememberedMembers();
     document.querySelectorAll("[data-zip-api]").forEach(form => initZipLookup(form, rememberedMembers));

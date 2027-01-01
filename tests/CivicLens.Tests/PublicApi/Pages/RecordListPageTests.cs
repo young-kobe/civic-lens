@@ -60,7 +60,7 @@ public sealed class RecordListPageTests(PostgresCollection postgres)
     // ---- shared frame: tabs, header, count line ----
 
     [Fact]
-    public async Task EveryListPageNamesItsKindInTheTabsAndTheHeaderLinksLeadToTheLists()
+    public async Task EveryListPageNamesItsKindInTheTabsAndSiteLinksLeadToTheLists()
     {
         await using var host = await StartAsync();
         string[] paths = ["/votes.html", "/bills.html", "/statements.html", "/executive-actions.html"];
@@ -75,7 +75,9 @@ public sealed class RecordListPageTests(PostgresCollection postgres)
             var header = page.QuerySelectorAll("nav.public-nav a").ToDictionary(link => link.TextContent.Trim(), link => link.GetAttribute("href"));
             Assert.Equal(BaseUrl.Join("votes.html"), header["Votes"]);
             Assert.Equal(BaseUrl.Join("bills.html"), header["Bills"]);
-            Assert.Equal(BaseUrl.Join("executive-actions.html"), header["Executive actions"]);
+            Assert.Equal(BaseUrl.Join("statements.html"), header["Statements"]);
+            var executive = page.QuerySelectorAll("footer a").Single(link => link.TextContent == "Executive actions");
+            Assert.Equal(BaseUrl.Join("executive-actions.html"), executive.GetAttribute("href"));
         }
     }
 

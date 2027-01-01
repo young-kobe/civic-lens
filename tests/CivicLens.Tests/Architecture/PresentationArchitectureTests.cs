@@ -144,14 +144,12 @@ public sealed class PresentationArchitectureTests
     }
 
     [Fact]
-    public void AHeroAfterTheTrailStartsOneSharedGapBelowItSoEveryPageTitleSitsAtTheSameDistance()
+    public void TheIssueHeroStartsOneSharedGapBelowTheTrail()
     {
         var css = WebStyleSheets.Read("public.css");
 
-        Assert.Equal("padding-top: 0;", Declarations(css, ".public-breadcrumbs + .public-hero:has(> .home-preview-hero)").Trim());
-        Assert.Equal("padding-top: var(--s6);", Declarations(css, ".public-breadcrumbs + .public-hero > .home-preview-hero").Trim());
+        Assert.Contains("padding-block: var(--s6) var(--s7);", Declarations(css, ".issue-hero"), StringComparison.Ordinal);
         Assert.DoesNotContain("calc(var(--s6)", css);
-        Assert.Single(Regex.Matches(css, @"(?m)^\s*\.public-breadcrumbs \+ \.public-hero > \.home-preview-hero\b"));
     }
 
     [Fact]

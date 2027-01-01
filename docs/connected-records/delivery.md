@@ -4,7 +4,8 @@
 
 Use the existing `PublicApi` and `PublicWeb` server-rendered pages under [D-24](../roadmap.md#accepted-decisions).
 Choose one eligible reviewed finding by a published rule. Keep the [answer and its limit](reader.md#three-layer-progressive-disclosure) in HTML.
-Use existing JSON reads only for optional panels that help the reader.
+Show dated steps in order. Cite each action separately. Flag any missing evidence of implementation.
+Keep optional panels on existing JSON reads.
 
 `PublicApi` checks eligibility and withdrawals against published views.
 Bind the answer, evidence revisions, cutoff, review status, corrections and source links to one release.
@@ -15,6 +16,7 @@ A failed read never means zero.
 
 | Check | Required result |
 |---|---|
+| Evidence | Readers can distinguish the proposal, vote, law and any verified effect. Dates alone cannot prove causation. |
 | Deep links and cache | Test cold, warm and empty pages. Without JavaScript, readers can navigate, read the answer and open each primary source. |
 | Panel failure | Keep the page and methods usable. Distinguish loading, unavailable, empty, insufficient and withdrawn states. |
 | Withdrawal | Test rollback and roll-forward. Check Home, issue and record pages, panels, search, old links and share previews. No withdrawal can reverse. Purge shared caches within 15 minutes. |

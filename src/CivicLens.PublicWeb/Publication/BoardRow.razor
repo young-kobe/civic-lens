@@ -1,6 +1,6 @@
 @using CivicLens.Publication.Contracts
 
-@* One ranked member of a board: name, party, the seat of a delegate, then the count of the base and the share. The board lists and the Home delegate list show it. *@
+@* One ranked member of a board: name, party, the seat of a delegate, then the count of the base and the share. *@
 <li class="list-row">
     <div>
         <a class="list-row-title" href="@(RootPath + Row.PagePath)">@Row.Name</a>
@@ -13,7 +13,7 @@
         </div>
     </div>
     <div class="list-row-side">
-        <span class="list-row-figure"><b>@Row.Breaks</b> of @Row.Cast split votes@(Congress is { } congress ? $", {CongressCalendar.Ordinal(congress)} Congress" : "")</span>
+        <span class="list-row-figure"><b>@Row.Breaks</b> of @Row.Cast split votes</span>
         <span class="badge">@BoardWords.Share(Row.Breaks, Row.Cast)</span>
     </div>
 </li>
@@ -23,7 +23,4 @@
     [Parameter, EditorRequired] public PublishedChamber Chamber { get; set; }
     [Parameter, EditorRequired] public string Party { get; set; } = default!;
     [Parameter, EditorRequired] public string RootPath { get; set; } = default!;
-
-    /// <summary>The Congress of the count, when no heading above the row names it.</summary>
-    [Parameter] public int? Congress { get; set; }
 }
