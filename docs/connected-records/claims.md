@@ -17,7 +17,7 @@ A bill can show what Congress proposed. A vote can show what a member did. Neith
 
 The [file pilot](../roadmap.md#accepted-decisions) uses frozen case IDs and exact evidence references.
 It writes no operational claim, relationship or approval.
-The maintainer reviews the evidence before any holdout retrieval.
+Holdout retrieval follows [label verification and owner approval](evaluation.md#compare-methods).
 
 For later publication, use the existing [relationship model](pipeline.md#connection-model) and version checks.
 A quote about both a provision and a vote needs a separate reference to each.

@@ -11,7 +11,7 @@ Release 1533 is frozen. The [retrieval baseline](architecture/statements.md#rela
 The [published links](architecture/statements.md#relationship-review) still require human review.
 
 The next step is to verify the draft labels. Keep the frozen sample private and report its uncertainty.
-Do not run retrieval on the holdout until the maintainer has finalized the labels.
+Holdout retrieval requires final labels and the owner's explicit approval.
 An inconclusive result is valid. It keeps the simpler method private.
 
 ## First assignment
@@ -22,7 +22,8 @@ An inconclusive result is valid. It keeps the simpler method private.
 2. **Check consistency.** Verify citations and cutoffs. Have the maintainer resolve challenges to the labels.
    After at least seven days, label at least 20 shuffled cases again without seeing prior answers.
    Both agreement checks must reach 0.80 before scoring.
-3. **Compare methods.** [Replay the pinned bundle](operations.md#relationship-retrieval-replay) with the same cutoff and five slots per case.
+3. **Compare methods.** After the maintainer finalizes the labels, get the owner's approval for [holdout retrieval](connected-records/evaluation.md#compare-methods).
+   Then [replay the pinned bundle](operations.md#relationship-retrieval-replay) with the same cutoff and five slots per case.
    Compare the lexical baseline, calibrated abstention and any proposed method. Keep misses and insufficient cases in the counts.
 4. **Decide.** Report coverage, unsupported attributions, wrong speakers, abstentions, uncertainty and review time.
    Include the input and candidate digests, method and rubric versions, unresolved cases and missing evidence.

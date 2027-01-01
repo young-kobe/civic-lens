@@ -12,9 +12,11 @@ Test the evidence first. A change to the header or Home needs a separate reader 
 3. **Check the record.** Put revisions, cutoff, method and review details in an expandable section.
    Keep the AI label and the limit beside the text they qualify.
 
-## What the mockups demonstrate
+## Reader prototype
 
-Use one static prototype with three cases. Keep the answer before the source card on small screens.
+Open `artifacts/connected-records-reader.html` in the maintainer's checkout. This local prototype stays out of Git.
+If it is missing, build one static page from the [development cases](experiments/evidence-trials/cases.json) before testing.
+Use the three cases below. On small screens, put the answer before the source card.
 
 | Case | What a reader must see |
 |---|---|
@@ -22,7 +24,6 @@ Use one static prototype with three cases. Keep the answer before the source car
 | Package or procedure | Name the scope of the vote. A whole-bill vote cannot show a separate vote on one section. Show a direct amendment vote first if one exists. |
 | Insufficient evidence | Identify the missing record. For example, unanimous consent gives no individual cast. Never expose private candidates. |
 
-Use the [development cases](../connected-records.md#first-assignment).
 Check 360 and 1280 px, both themes, keyboard use and console errors.
 Keep the answer, navigation and source links usable without JavaScript.
 

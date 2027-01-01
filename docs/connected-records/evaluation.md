@@ -141,13 +141,22 @@ Skip a sponsorship claim (`BillEditionSponsorship`) and record the reason. The p
 
 ### Verify labels before scoring
 
-- **Model drafts, maintainer labels (D-37).** The primary agent and its local subagents draft each holdout label in rank order, from the source page and the pinned records only. It runs no retrieval before the labels are final. Each draft names the rubric steps it applied. The maintainer accepts or edits every draft, and only that decision makes a label. The pilot reports the share of drafts the maintainer edited. Drafts stay private beside the frame file.
-- Run **deterministic code assertions** first: verify exact XML casts, exact bill-edition dates, exact quote offsets, and `as_of_utc` availability.
-- Perform **blinded intra-rater re-labeling** on at least 20 shuffled holdout cases separated by at least 7 days, hiding prior labels, model drafts, and method outputs. Require intra-rater Cohen's kappa of at least 0.80 on "sufficient vs. insufficient" and "role-valid support" before scoring any method. If kappa falls below 0.80, tighten the rubric and repeat.
-- Run an **LLM devil's-advocate audit** over the labeled set to flag potential rubric violations, alternative readings, or missed counterevidence for the maintainer to adjudicate. The model never approves a label; it challenges blind spots.
-- Disclose single-maintainer adjudication, the published rubric, and intra-rater kappa on the public Methods page, and treat reader reports as the external post-publication audit loop.
+- **Drafts (D-37).** The primary agent and local subagents draft labels in rank order. Use only the saved page and pinned records.
+  Keep drafts private beside the frame. Cite the rubric steps for each draft.
+- **Evidence.** Verify XML casts, bill edition dates, quote offsets and availability at `as_of_utc` with code.
+- **Labels.** Only the maintainer can accept or edit each draft. Report the share edited.
+- **Consistency.** After at least seven days, have the maintainer label at least 20 shuffled holdout cases again.
+  Hide previous labels, drafts and method outputs. Require Cohen's kappa of at least 0.80 on both agreement measures before scoring.
+  If either falls below 0.80, tighten the rubric and repeat.
+- **Check the labels.** A model flags missed evidence, alternative readings and rubric errors in the labeled cases.
+  Only the maintainer can resolve these challenges.
+- **Disclosure.** Publish the rubric, single-maintainer method and agreement results on the Methods page.
+  Use reader reports to check published findings.
 
 ### Compare methods
+
+The maintainer must finalize the labels. Then get the owner's explicit approval to run holdout retrieval.
+Until then, run retrieval only on development cases.
 
 Run every candidate against BM25 with the same bill-vote join, a calibrated BM25 score-threshold abstention baseline (tuned only on a separate calibration set of ~20 development cases), and the production policy-area gate where applicable. Retrieve over a realistic full-release distractor corpus, not a 6-bill toy index.
 
