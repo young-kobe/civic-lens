@@ -298,7 +298,8 @@ public sealed class ServerPageTests(PostgresCollection postgres)
 
         Assert.Contains("data-zip-api=\"https://api.civic-lens.test\"", html);
         Assert.Contains("Find my members", html);
-        Assert.Contains("browse all officials", html);
+        var officials = BaseUrl.Join(PublicationProtocol.OfficialsPagePath);
+        Assert.Equal("Find an official", Parse(html).QuerySelector($"main a[href='{officials}']")!.TextContent);
     }
 
     [Fact]
