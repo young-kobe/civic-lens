@@ -21,7 +21,7 @@ The review feature is the private editorial workspace. People draft, revise, and
 - Writes use expected versions, not editing locks or last-write-wins. The UI never silently merges editorial wording.
 - Decisions are immutable. They cannot be edited or deleted.
 - A saved revision never resolves a concern by itself. Only an explicit approval with a resolution note does.
-- Shared Application handlers own these rules for the UI, the CLI, and future MCP callers.
+- The UI and CLI use the same Application handlers.
 - Document changes, statements, actions, votes, and briefs share one decision policy, `ReviewPolicy`. Briefs reach it through `ReviewRecords`.
 - A review cycle starts at the latest approval. Reads load the current revision, the last approved revision, and the decisions since that approval. A cycle has no revision cap. The cap of 64 decisions after the opening one bounds its decisions.
 - One step appends a revision and computes `review_status` again. Person saves and analysis appends both use it. One step records a decision, and the person path and the code path both use it.
@@ -380,13 +380,10 @@ The Host uses `Microsoft.AspNetCore.Authentication.OpenIdConnect` 10.0.16 for th
 - A reader report by rejection cause has no page yet. The `reason_code` column holds the data.
 - The document change revision migration has four steps. Steps 1 to 3 are done in code. Both write paths write the columns and `revision_json`. The commands `document-changes revisions backfill` and `document-changes revisions verify` move and check old revisions. The runbook is in [operations](../operations.md#document-change-revision-backfill). Step 3 stays open until production runs this code. Step 4 drops the JSON. It needs a migration and a change of `DocumentChangeRevisionRows.Create`.
 - The read-only database role reads these columns now. `readonly_access.revisions` in `deploy/scripts/readonly-grants.sql` returns `to_jsonb(t)` without `author_subject`, in the one column `row_data`. It returns every other column of a document change revision, including the headline, summary, significance, limits, institution, and change date. Its `revision_json` field holds the revision JSON without the author.
-- Reads show the current review cycle only. A page of older cycles is future work.
+- The review pages show only the current review cycle.
 - A read trusts the approval at the start of a cycle and does not check it against older concerns again. The decide step checked it under the lock when it was written.
-- Local MCP will inspect jobs, explain processing, inspect source health, compare analysis runs, and run explicitly budgeted evaluations.
-- MCP review tools will list and read cases, propose corrections, and record explicit decisions. Mutations will use expected versions and idempotency keys. Initial local tooling is read-only.
-- AI suggestions, model predictions, and human decisions stay distinct records.
-- D-03 decides the dynamic search across retained evidence and review records. Integrated visual comparison is planned and has no roadmap item.
-- Global search and expanded reviewer source visibility are pending decisions. Add an evidence library page once document search exists.
+- Keep suggestions, predictions and human decisions separate.
+- Review search does not cover all retained evidence. Broader search (D-03) is outside the [current scope](../roadmap.md#scope-limits).
 - The analysis queues claim work by priority, so the drafting budget goes to the records that matter most first; see [analysis](analysis.md#storage-and-contracts). The action page lists the vote drafts of its bill, and the vote page links the action draft; see [actions](actions.md#behavior). The home page finds a draft by bill, roll call, record ID, or link; see [finding a draft](#finding-a-draft).
 - A reviewer approves a weekly brief on its own. A brief cites records that are already published, and each cited record keeps its own decision bound to its exact revision. Approval needs every cited revision to be approved and in the active release. Model output never approves or publishes. See [briefs](briefs.md#limits-and-planned-work).
 - See [roadmap](../roadmap.md) for order.

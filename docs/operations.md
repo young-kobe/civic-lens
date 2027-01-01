@@ -1127,13 +1127,21 @@ The withdrawal tables add a second need. Every publish whose release lists a wit
 
 ### Retired release rows
 
-A release that leaves retention loses its per-release snapshot rows once its folder is gone. The release row stays. A release whose folder still exists keeps its rows. Each publish deletes the rows of up to 3 such releases. Earlier releases keep their rows until the owner runs the catch-up. Each database needs the catch-up only once. Each release is one short transaction that takes the review locks.
+Each publish removes snapshot rows for up to three retired releases. It keeps the release rows.
+The owner can clear a backlog in batches. Each release takes the review locks in its own transaction.
+
+**Before pruning, check the release mount.** Verify that `CIVIC_LENS_RELEASE_DIRECTORY` points to the correct root.
+Check that `current` resolves to the served release and every remaining release folder has a readable `release.json`.
+Stop if a check fails. The file check treats a missing manifest like a removed folder, even when other files remain.
 
 ```sh
 dotnet run --no-build --configuration Release --project src/CivicLens.Host -- releases retired prune <limit>
 ```
 
-The command needs `CIVIC_LENS_DATABASE`, `CIVIC_LENS_REVIEW_OWNER`, and `CIVIC_LENS_RELEASE_DIRECTORY`. It deletes the rows of the oldest `<limit>` releases that are not retained, hold no files, and still hold rows. It prints `examined`, `pruned`, `rowsDeleted`, and `moreRemain`. A release that became retained or got files after the selection counts as examined and keeps its rows. Start with a limit of 10 and check the time of the first run. Run the command until `moreRemain` is `false`. A run with nothing left changes nothing.
+Set `CIVIC_LENS_DATABASE`, `CIVIC_LENS_REVIEW_OWNER` and `CIVIC_LENS_RELEASE_DIRECTORY`.
+Start with 10. Check the elapsed time and the counts `examined`, `pruned` and `rowsDeleted`.
+The oldest eligible releases go first. A release that regains protection counts as examined and keeps its rows.
+Repeat until `moreRemain` is `false`. An empty batch changes nothing.
 
 A delete only makes space reusable inside the same table. The files keep their size. After the catch-up, reclaim the space of the large tables `release_correction_histories`, `release_bill_statuses`, and `release_bill_histories`. Do these steps:
 

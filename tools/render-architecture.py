@@ -7,33 +7,35 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 VIEWS = [
     {
-        "title": "Collection to publication (target)",
-        "description": "Target workflow. Implemented: configured collection with durable jobs, discovery, and admission; the Congress.gov bill stream with its gate and action candidates; text extraction, history, and comparison; AI drafting of document-change accounts; the statement gate and statement drafting; AI drafting of bill action records; AI drafting of weekly briefs; version-bound review of all record kinds, including weekly briefs and relationships; and release publication of all record kinds, with every public page served by PublicApi. Planned: classification and private and public MCP.",
+        "title": "Collection to publication",
+        "relation": "Next",
+        "description": "Each record needs evidence and approval. The publisher writes data. PublicApi builds the pages.",
         "nodes": [
-            ("config", "Coverage configuration", "People, dated roles, sources, issues and policies; one authoritative configuration path."),
-            ("app", "C# application", "Owns durable collection jobs, aggregate budgets, retries, and a persisted evidence preparation state machine."),
-            ("collector", "C# collector", "Separate executable. Bounded HTTP/feed/HTML discovery and immutable captures; no database or AI."),
-            ("evidence", "Evidence store", "Local Postgres import adapter and content-addressed files are implemented. CLI migration, collection/import, and filesystem receipt handoff/replay are implemented. Immutable versioned text extraction, reusable content profiles, and exact local citations are implemented. Derived document histories and immutable contextual comparisons are implemented; substantive-change judgments remain planned."),
-            ("analysis", "Selective analysis", "AI drafting of document-change accounts, bill action records, weekly briefs, and the statement issue gate are implemented through separate durable queues and shared model-call plumbing. Deterministic records first; evaluated classification and evidence extraction only where useful remain planned."),
-            ("review", "Private review and MCP", "Auth0-protected draft/review workspace implemented. Human decisions bind to exact immutable revisions; the worker publishes approved revisions as versioned data releases; MCP remains planned."),
-            ("release", "Versioned release", "Implemented: approved records as immutable release data, verified before an atomic switch of the active release. PublicApi serves the pages, and its search service ingests each release."),
-            ("public", "Website and public MCP", "Read published data only: the public_api views, the search database, and the release photos. Never crawl, call models or access private operational data."),
+            ("config", "Coverage configuration", "People, roles, sources and tracked issues set the scope of collection."),
+            ("app", "Collection jobs", "The application schedules work and controls budgets, retries and recovery."),
+            ("collector", "Collector", "A separate C# process fetches sources within the request limits. It returns raw captures and discovered links."),
+            ("evidence", "Verified evidence", "The application checks each receipt and capture before import. Postgres and content-addressed files retain the evidence."),
+            ("analysis", "Drafts and fact records", "Code prepares official facts. Models can draft summaries and suggest links. A suggestion cannot approve a record."),
+            ("review", "Approval", "Code checks eligible records. People review records that need judgment. Every approval binds to the exact revision and evidence."),
+            ("release", "Published release", "The worker verifies approved records, writes release data and switches the active release."),
+            ("public", "Public pages and API", "PublicApi renders pages from published views and uses a separate search database. Caddy serves release photos."),
         ],
         "edges": [("config", "app"), ("app", "collector"), ("collector", "evidence"), ("evidence", "analysis"), ("analysis", "review"), ("review", "release"), ("release", "public")],
     },
     {
-        "title": "Project dependencies (implemented)",
-        "description": "Arrows mean references. These project boundaries are checked by xUnit tests.",
+        "title": "Project dependencies",
+        "relation": "References",
+        "description": "The list shows direct project references. Architecture tests enforce these boundaries.",
         "nodes": [
-            ("host", "Host", "CLI, durable notification-driven collection-to-review pipeline with separate AI drafting and statement-gate executors, authenticated Blazor review workspace, and release data builder; MCP remains planned."),
-            ("infra", "Infrastructure", "Collector process execution, capture verification, EF Core/Npgsql persistence, and the Claude API drafting and statement-gate adapters. References Application."),
-            ("app", "Application", "Use cases and external interfaces; no infrastructure reference. Logs through Microsoft.Extensions.Logging.Abstractions, its only package."),
-            ("core", "Core", "Domain invariants. No project or third-party dependencies."),
-            ("cc", "Collection.Contracts", "Versioned page/feed/HTML requests, capture/response metadata, bounded discovery and receipt validation. No dependencies."),
-            ("pc", "Publication.Contracts", "Public release contract, read by Application, PublicWeb and PublicApi. No dependencies."),
-            ("web", "PublicWeb", "Razor class library with the public Razor components. References Publication.Contracts only. PublicApi renders the public pages; Host uses its shared UI components."),
-            ("api", "PublicApi", "Public search service and read API over its own Postgres database, fed from published releases. Reads operational data only through the public_api views. Renders PublicWeb components as static server pages. References Publication.Contracts and PublicWeb only."),
-            ("collector", "Collector", "Independent executable referencing Collection.Contracts only."),
+            ("host", "Host", "The CLI, private review workspace and worker share application handlers. The worker publishes releases."),
+            ("infra", "Infrastructure", "Runs the collector, verifies captures and implements the Postgres and model adapters."),
+            ("app", "Application", "Use cases, durable job policy and external interfaces. Logging abstractions are its only package."),
+            ("core", "Core", "Domain rules for evidence, identity and review. No dependencies."),
+            ("cc", "Collection.Contracts", "Requests, capture metadata, limits and receipts. No dependencies."),
+            ("pc", "Publication.Contracts", "Published records, limits and shared rules for readers and publication. No dependencies."),
+            ("web", "PublicWeb", "Razor components for public pages and shared controls for the private workspace."),
+            ("api", "PublicApi", "Serves public pages and records. Only the public_api views provide access to operational data. Search uses its own database."),
+            ("collector", "Collector", "Independent executable. Its only project reference is Collection.Contracts."),
         ],
         "edges": [("host", "app"), ("host", "infra"), ("host", "web"), ("infra", "app"), ("app", "core"), ("app", "cc"), ("app", "pc"), ("collector", "cc"), ("web", "pc"), ("api", "pc"), ("api", "web")],
     },
@@ -51,29 +53,34 @@ def markdown():
     return "\n".join(blocks)
 
 
-def svg(view):
-    positions = {node[0]: (35 + (i % 2) * 410, 35 + (i // 2) * 135) for i, node in enumerate(view["nodes"])}
-    height = ((len(view["nodes"]) + 1) // 2) * 135 + 30
-    parts = [f'<svg viewBox="0 0 820 {height}" role="img" aria-label="{html.escape(view["title"])}">', '<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8" fill="#7d9cbb"/></marker></defs>']
-    for a, b in view["edges"]:
-        x1, y1 = positions[a]
-        x2, y2 = positions[b]
-        parts.append(f'<path d="M{x1+155},{y1+64} C{x1+155},{y1+95} {x2+155},{y2-30} {x2+155},{y2}" fill="none" stroke="#7d9cbb" stroke-width="2" marker-end="url(#arrow)"/>')
-    for key, label, description in view["nodes"]:
-        x, y = positions[key]
-        parts.append(f'<g tabindex="0" role="button" aria-label="{html.escape(label)}" data-detail="{html.escape(description, quote=True)}"><rect x="{x}" y="{y}" width="310" height="64" rx="10"/><text x="{x+155}" y="{y+38}" text-anchor="middle">{html.escape(label)}</text></g>')
-    return "".join(parts) + "</svg>"
-
-
 def render_html():
-    panels = []
+    links = []
+    sections = []
     for i, view in enumerate(VIEWS):
-        panels.append(f'<section id="view-{i}" {"hidden" if i else ""}><h2>{html.escape(view["title"])}</h2><p>{html.escape(view["description"])}</p>{svg(view)}<ul>' + ''.join(f'<li><strong>{html.escape(label)}:</strong> {html.escape(desc)}</li>' for _, label, desc in view['nodes']) + '</ul></section>')
-    options = ''.join(f'<option value="view-{i}">{html.escape(v["title"])}</option>' for i, v in enumerate(VIEWS))
-    return '''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Civic Lens architecture</title>
-<style>body{margin:0;background:#101b2b;color:#e3ecf6;font:16px/1.6 system-ui,sans-serif}main{max-width:1000px;margin:auto;padding:32px}h1{font-size:38px;margin-bottom:8px}h2{font-size:24px}p,li{color:#bacee1}select{padding:10px;max-width:100%;background:#20334b;color:white;border:1px solid #7d9cbb;border-radius:6px}svg{width:100%;height:auto}rect{fill:#20334b;stroke:#71c6bc;stroke-width:2}text{fill:#e3ecf6;font-size:17px}g{cursor:pointer}g:focus rect,g:hover rect{fill:#30536b;stroke:#fff}aside{padding:18px;border-left:3px solid #71c6bc;background:#17283e}li{margin:8px 0}[hidden]{display:none}</style>
-<main><p>CIVIC LENS / ENGINEERING REFERENCE</p><h1>Evidence, with clear boundaries.</h1><p>Generated from the same definitions as docs/architecture.md. This explorer separates the implemented tracer from the planned system.</p><label for="view">Diagram </label><select id="view">''' + options + '</select>' + ''.join(panels) + '''<aside id="detail" aria-live="polite">Select a component to inspect its responsibility.</aside><p>Regenerate: <code>python3 tools/render-architecture.py</code></p></main>
-<script>document.querySelector('#view').addEventListener('change',e=>{document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==e.target.value);document.querySelector('#detail').textContent='Select a component to inspect its responsibility.'});document.querySelectorAll('[data-detail]').forEach(n=>{const show=()=>document.querySelector('#detail').textContent=n.dataset.detail;n.addEventListener('click',show);n.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show()}})});</script></html>'''
+        title = html.escape(view["title"])
+        links.append(f'<a href="#view-{i}">{title}</a>')
+        labels = {key: html.escape(label) for key, label, _ in view["nodes"]}
+        rows = []
+        for key, _, description in view["nodes"]:
+            targets = [f'<a href="#view-{i}-{target}">{labels[target]}</a>'
+                       for source, target in view["edges"] if source == key]
+            related = f'<p>{html.escape(view["relation"])} {", ".join(targets)}</p>' if targets else ""
+            rows.append(f'<li id="view-{i}-{key}" tabindex="-1"><h3>{labels[key]}</h3>'
+                        f'<div>{html.escape(description)}{related}</div></li>')
+        sections.append(f'<section id="view-{i}"><h2>{title}</h2><p>{html.escape(view["description"])}</p>'
+                        f'<ol>{"".join(rows)}</ol><a href="#top">Back to top</a></section>')
+    return '''<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Civic Lens architecture</title>
+<style>
+:root{color-scheme:light dark}body{max-width:62rem;margin:auto;padding:clamp(1rem,4vw,3rem);font:1rem/1.55 system-ui,sans-serif;overflow-wrap:anywhere}
+h1,h2,h3{line-height:1.2;letter-spacing:-.02em}h1{margin:0 0 1rem}h2{margin:0}h3{font-size:1.1rem;margin:0}
+nav{display:flex;flex-wrap:wrap;gap:.25rem 1.5rem}a{display:inline-block;padding-block:.3rem;text-underline-offset:.16em}
+section{margin:2.5rem 0;scroll-margin-top:1rem}ol{padding:0;list-style:none}li{display:grid;gap:.4rem 1.5rem;padding:1rem .75rem;border-top:1px solid GrayText;scroll-margin-top:1rem}
+li p{margin:.25rem 0 0}li:target,:focus-visible{outline:2px solid LinkText;outline-offset:2px}
+@media(min-width:45rem){li{grid-template-columns:15rem 1fr}}
+</style>
+<main id="top"><h1>Civic Lens architecture</h1><nav>''' + ''.join(links) + '</nav>' + ''.join(sections) + '</main></html>'
 
 
 def main():

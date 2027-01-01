@@ -553,17 +553,7 @@ The shared wakeup and lease mechanics are in [Shared worker mechanics](../archit
 - Future wire changes need an explicit compatibility decision.
 - Browser rendering and OCR are deferred until a selected source needs them.
 - An article whose path equals the configured page path or the prefix, and which only its query names, is also skipped. An example is `/?p=123`. No admitted URL in the dev data has this form.
-- Planned engine policies: a documented spending total comes with R-24. An engine-health view follows in R-18. A higher size limit for the shared configuration loader is needed only if the coverage file would pass 1 MB before the deploy.
 - Measure job lock waits on a bills-only run before replacing the global lock.
-- Planned: automatic discovery of official sources for a configured official, so that a new official needs no source entered by hand. Use the `fromDateTime` change check of the Congress.gov member list for it.
-- Planned: estimate the change rate of each page from check history with a Poisson model, after Cho and Garcia-Molina. Set the check cadence from it within the collection budget. Read the original work before choosing the refresh policy.
 - Storage must stay bounded at scale. A retention change must protect evidence and the latest capture.
 
-Collection acceptance:
-
-- [x] Add an official through configuration only.
-- [x] Collect one feed and one watched page.
-- [x] Show cancellation and restart without duplicate imports.
-- [x] Show conditional 304 handling, 429 backoff, bounded discovery, and explicit incomplete-download errors.
-- [x] Validate registry behavior with hundreds of fixture identities, without hundreds of live requests.
-- Live Auth0 tenant login for the Sources page still needs deployment verification.
+Check access to the private Sources page with the [live login procedure](../operations.md#review-workspace-access).
