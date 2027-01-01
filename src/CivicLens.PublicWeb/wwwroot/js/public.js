@@ -11,6 +11,22 @@
         document.addEventListener("pointerdown", event => {
             if (siteMenu.open && !siteMenu.contains(event.target)) siteMenu.open = false;
         });
+        const narrow = matchMedia("(max-width: 1279px)");
+        const nav = document.querySelector(".public-nav");
+        // Hiding the focused link can blur it before the media query change event.
+        nav.addEventListener("focusout", event => {
+            if (narrow.matches && !event.relatedTarget) summary.focus();
+        });
+        siteMenu.addEventListener("focusout", event => {
+            if (narrow.matches || event.relatedTarget) return;
+            const link = event.target.hasAttribute("data-narrow-only")
+                ? document.querySelector("[role=search] input[type=search]")
+                : Array.from(nav.querySelectorAll("a")).find(item => item.href === event.target.href);
+            (link ?? nav.querySelector("a")).focus();
+        });
+        narrow.addEventListener("change", event => {
+            if (!event.matches) siteMenu.open = false;
+        });
     }
     const reportMessages = {
         202: ["ok", "Your report is saved. A person will check the record. You can go back to the record now."],
@@ -732,11 +748,14 @@
             map.dataset.view = view;
             buttons.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.view === view)));
         };
-        buttons.forEach(button => button.addEventListener("click", () => show(button.dataset.view)));
         const narrow = matchMedia("(max-width: 719px)");
         const showWidthView = () => show(narrow.matches ? "tile" : "shape");
         narrow.addEventListener("change", showWidthView);
         showWidthView();
+        buttons.forEach(button => button.addEventListener("click", () => {
+            narrow.removeEventListener("change", showWidthView);
+            show(button.dataset.view);
+        }));
         views.hidden = false;
         initVoteMapColors(map);
         initVoteMapPartyBreaks(map);

@@ -152,6 +152,7 @@ public sealed class OfficialProfilePageTests
         var targets = page.QuerySelectorAll(".official-jump a").Select(link => link.GetAttribute("href")!).ToArray();
 
         Assert.Equal(["#votes", "#statements", "#bills", "#issues"], targets);
+        Assert.True(ListPageRender.Precedes(page.QuerySelector(".official-jump")!, page.QuerySelector(".official-rail")!));
         Assert.All(targets, target => Assert.NotNull(page.QuerySelector(target)));
         Assert.Null(page.QuerySelector(".official-jump p"));
     }

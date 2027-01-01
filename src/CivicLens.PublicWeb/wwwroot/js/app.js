@@ -37,7 +37,6 @@
             else localStorage.removeItem(themeKey);
         } catch {}
         showTheme(choice);
-        measureAll();
     };
 
     const setLinked = (key, linked) => all(`[data-link="${CSS.escape(key)}"]`).forEach(element => {
@@ -66,7 +65,6 @@
         all("[data-layout-switch]").forEach(control => { control.hidden = false; });
         all("[data-portrait-image]").filter(image => image.complete && image.naturalWidth === 0).forEach(showMissingPortrait);
         showTheme(root.dataset.theme || "");
-        measureAll();
     };
 
     document.addEventListener("click", event => {
@@ -77,7 +75,6 @@
         if (layout) {
             const view = layout.closest("[data-layout]");
             setLayout(view, layout.dataset.layoutChoice);
-            measureAll();
         }
     });
     for (const [type, linked] of [["mouseover", true], ["focusin", true], ["mouseout", false], ["focusout", false]]) {
@@ -86,10 +83,14 @@
             if (element) setLinked(element.dataset.link, linked);
         });
     }
-    window.addEventListener("resize", measureAll);
-    document.fonts?.ready.then(measureAll);
-    new MutationObserver(measureAll)
-        .observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-pressed", "aria-current"] });
+    // Only the review workspace draws a moving selection behind its buttons.
+    if (!document.body.classList.contains("public")) {
+        window.addEventListener("resize", measureAll);
+        document.fonts?.ready.then(measureAll);
+        new MutationObserver(measureAll)
+            .observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-pressed", "aria-current"] });
+        measureAll();
+    }
 
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
     else init();

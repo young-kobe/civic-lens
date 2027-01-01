@@ -144,7 +144,6 @@ body.public {
     --frame-pad: max(var(--gutter), calc((100% - var(--content)) / 2 + var(--gutter)));
     --t-base: 1rem;
     --t-h1: clamp(2.125rem, 4.5vw, 3.5rem);
-    --t-display: clamp(2.75rem, 7vw, 5.25rem);
     --t-section: clamp(1.5rem, 3vw, 2rem);
     --marigold: #f5b301;
     --vote-ink: #1f7074;
@@ -186,8 +185,6 @@ body.public {
     --party-rep: #c4302b;
     --info-bg: #e7ecfc;
     --against: #8a4700;
-    --r-control: 12px;
-    --r-panel: 20px;
 }
 
 @media (max-width: 760px) {

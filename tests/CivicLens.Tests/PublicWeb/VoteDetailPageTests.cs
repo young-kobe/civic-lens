@@ -41,12 +41,17 @@ public sealed class VoteDetailPageTests
     {
         var page = await RenderAsync(Vote());
 
-        var order = new[] { "h1.vote-headline", ".ai-summary", ".vote-result", ".vote-zip", ".vote-explain", ".vote-parties", ".vote-breakers", ".vote-members" }
+        var order = new[] { "h1.vote-headline", ".ai-summary", ".vote-result", ".vote-explain", ".vote-zip", ".vote-parties", ".vote-breakers", ".vote-members" }
             .Select(selector => Position(page, selector)).ToArray();
 
         Assert.All(order, position => Assert.True(position >= 0));
         Assert.Equal(order.Order(), order);
         Assert.Equal("The House passed H.R. 5334.", page.QuerySelector("h1")!.TextContent);
+        var shortcuts = page.QuerySelectorAll(".vote-result nav a").Select(link => link.GetAttribute("href")!).ToArray();
+        Assert.Equal(["#vote-meaning-title", "#members", "#source"], shortcuts);
+        Assert.All(shortcuts, target => Assert.Single(page.QuerySelectorAll(target)));
+        Assert.NotNull(page.QuerySelector("details#members .vote-filter"));
+        Assert.NotNull(page.QuerySelector(".vote > details#source"));
     }
 
     [Fact]
@@ -279,13 +284,12 @@ public sealed class VoteDetailPageTests
     }
 
     [Fact]
-    public async Task TheMembersCardFollowsTheResultWithTheApprovedHeadingAndPromptAndHoldsNoZipOrMemberData()
+    public async Task TheMembersCardHoldsOnlyThePromptAndNoPrivateMemberData()
     {
         var house = await RenderAsync(Vote());
         var senate = await RenderAsync(Vote() with { Chamber = PublishedChamber.Senate });
 
         var card = house.QuerySelector(".vote-zip")!;
-        Assert.Same(house.QuerySelector(".vote-result")!.NextElementSibling, card);
         Assert.Equal("Your members on this vote", card.QuerySelector("h2")!.TextContent);
         Assert.Equal(RecordId, card.GetAttribute("data-record-id"));
         Assert.Equal(Vote().Release.ToString(System.Globalization.CultureInfo.InvariantCulture), card.GetAttribute("data-release"));

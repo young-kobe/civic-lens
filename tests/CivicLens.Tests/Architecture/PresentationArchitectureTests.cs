@@ -94,7 +94,7 @@ public sealed class PresentationArchitectureTests
         var theme = WebStyleSheets.Read("theme.css");
 
         Assert.Matches(@"body\.public \{[^}]*--t-base: 1rem;[^}]*--t-h1: clamp\(2\.125rem, 4\.5vw, 3\.5rem\);[^}]*--t-section: clamp\(1\.5rem, 3vw, 2rem\);", theme);
-        foreach (var title in new[] { ".public .page-header h1", ".bill-head h1", ".detail-headline", ".official-head h1", ".vote-headline" })
+        foreach (var title in new[] { ".public .page-header h1", ".home-hero h1", ".issue-hero h1", ".bill-head h1", ".detail-headline", ".official-head h1", ".vote-headline" })
             Assert.Contains("font-size: var(--t-h1);", Declarations(css, title), StringComparison.Ordinal);
         foreach (var heading in new[] { ".home-grid > section > h2", ".shared-vote-rows > h2", ".bill-section > h2", ".issue-section > h2", ".official-section > h2", ".vote-layout h2", ".public .panel-head h2" })
             Assert.Contains("font-size: var(--t-section);", Declarations(css, heading), StringComparison.Ordinal);
