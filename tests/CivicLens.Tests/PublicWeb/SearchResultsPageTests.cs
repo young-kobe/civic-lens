@@ -206,7 +206,7 @@ public sealed class SearchResultsPageTests
     }
 
     [Fact]
-    public async Task OfficialThenBillPinThenResultsThenFiltersInThatOrder()
+    public async Task OneSearchFieldKeepsTheQueryAndFiltersPrecedeRecordHits()
     {
         var page = await RenderAsync(Data(
             officials: [Official()],
@@ -214,7 +214,9 @@ public sealed class SearchResultsPageTests
                 [new(new string('s', 64), "S. 5334", PublishedChamber.Senate, "John Cornyn")]),
             hits: [Hit('a', "H.R. 5334 would impose sanctions")]));
 
-        var ordered = new[] { ".search-official", ".search-pin", ".record-rows", ".list-fold" }.Select(selector => page.QuerySelector(selector)!).ToArray();
+        var field = Assert.Single(page.QuerySelectorAll("input[type=search][name=q]"));
+        Assert.Equal("5334", field.GetAttribute("value"));
+        var ordered = new[] { ".search-official", ".search-pin", ".list-fold", ".record-rows" }.Select(selector => page.QuerySelector(selector)!).ToArray();
         for (var index = 1; index < ordered.Length; index++) Assert.True(ListPageRender.Precedes(ordered[index - 1], ordered[index]));
         Assert.Equal("Representative for CA, district 19. Democrat.", page.QuerySelector(".search-official p")!.TextContent);
         var pin = page.QuerySelector(".search-pin")!;

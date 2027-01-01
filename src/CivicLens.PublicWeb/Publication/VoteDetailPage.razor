@@ -36,11 +36,30 @@
             <section class="vote-result" aria-labelledby="vote-result-title">
                 <h2 id="vote-result-title">@VotePageView.ResultHeading</h2>
                 <p class="vote-result-word">@PlainVoteWords.Result(Data.Result)@if (VoteWords.Badge(Data.Alignment) is { } badge){@(" ")<StatusBadge Text="@badge.Text" />}</p>
+                <nav class="vote-jump" aria-label="On this page">
+                    <a class="vote-meaning-link" href="#vote-meaning-title">@VoteMeaning.Heading</a>
+                    <a href="#members">@FindMember</a>
+                    <a href="#source">@SourceFold.Title</a>
+                </nav>
                 @if (chamberBar is not null)
                 {
                     <p class="muted small">@VotePageView.ChamberCaption(Data, chamberBar)</p>
                     <PartyBar Id="chamber" Data="chamberBar" />
                 }
+            </section>
+            <section class="vote-explain" aria-labelledby="vote-meaning-title">
+                <h2 id="vote-meaning-title">@VoteMeaning.Heading</h2>
+                @if (wording is { } meaning)
+                {
+                    <p>@meaning.Yes</p>
+                    <p>@meaning.No</p>
+                }
+                <h3>@NextStep.Heading</h3>
+                @foreach (var line in VotePageView.NextStepLines(Data, wording?.NextStep))
+                {
+                    <p>@line</p>
+                }
+                <p><a href="@(RootPath + PublicationProtocol.VoteKindsPagePath)">@Glossary.VoteKindsLink</a></p>
             </section>
             <section class="vote-zip" data-vote-members data-record-id="@Data.RecordId" data-release="@Data.Release" aria-labelledby="vote-zip-title">
                 <h2 id="vote-zip-title">@VotePageView.ZipMembersHeading</h2>
@@ -48,20 +67,6 @@
                 <p class="small muted" data-vote-members-prompt>@VotePageView.ZipMembersPrompt(Data.Chamber) <a href="@(RootPath + PublicationProtocol.HomePath)#zip-results">Find my members</a></p>
             </section>
             <div class="vote-main">
-                <section class="vote-explain" aria-labelledby="vote-meaning-title">
-                    <h2 id="vote-meaning-title">@VoteMeaning.Heading</h2>
-                    @if (wording is { } meaning)
-                    {
-                        <p>@meaning.Yes</p>
-                        <p>@meaning.No</p>
-                    }
-                    <h3>@NextStep.Heading</h3>
-                    @foreach (var line in VotePageView.NextStepLines(Data, wording?.NextStep))
-                    {
-                        <p>@line</p>
-                    }
-                    <p><a href="@(RootPath + PublicationProtocol.VoteKindsPagePath)">@Glossary.VoteKindsLink</a></p>
-                </section>
                 @if (partyBars.Count == 0)
                 {
                     <p class="vote-parties-unknown muted small">@VoteWords.PartyCountsUnknown</p>
@@ -165,11 +170,11 @@
                         }
                     </section>
                 }
-                <section class="vote-members" id="members" aria-labelledby="vote-members-title">
+                <section class="vote-members" aria-labelledby="vote-members-title">
                     <h2 id="vote-members-title">@VotePageView.MembersHeading</h2>
-                    <p class="muted small">@VoteWords.TrackedOnly @Data.Members.Length tracked @(Data.Members.Length == 1 ? "member has" : "members have") a recorded position, including those who did not vote.</p>
-                    <details class="vote-fold" open="@(Filter.IsActive ? true : null)">
-                        <summary>Find a member</summary>
+                    <p class="muted small" id="vote-members-scope">@VoteWords.TrackedOnly @Data.Members.Length tracked @(Data.Members.Length == 1 ? "member has" : "members have") a recorded position, including those who did not vote.</p>
+                    <details id="members" class="vote-fold" open="@(Filter.IsActive ? true : null)">
+                        <summary aria-describedby="vote-members-scope">@FindMember</summary>
                         <form class="vote-filter" method="get" action="@(PagePath + "#members")" data-member-finder="@(Filter.IsActive ? null : "")">
                             <div class="vote-filter-field">
                                 <label for="vote-filter-name">Member name</label>
@@ -224,7 +229,7 @@
                     </details>
                 </section>
             </div>
-            <aside class="vote-rail" aria-label="Bill, issues, and sources">
+            <aside class="vote-rail">
                 @if (Data.Bill is { } bill)
                 {
                     <section class="vote-bill" aria-labelledby="vote-bill-title">
@@ -249,25 +254,27 @@
                     </section>
                 }
                 <PublishedCorrectionList Kind="PublishedRecordKind.Vote" Corrections="Data.Corrections" />
-                <SourceFold>
-                    <Facts Items="facts" />
-                    <SourceLinesNote>@VoteFacts.SavedData(Data.Source)</SourceLinesNote>
-                    @for (var index = 0; index < Data.Sources.Length; index++)
-                    {
-                        var source = Data.Sources[index];
-                        var sourceLabel = $"Source text {index + 1} of {Data.Sources.Length}";
-                        <SourceFold Summary="@sourceLabel" FoldId="@((string?)null)">
-                            <VersionSource Version="source" Linked="false" />
-                            <DocumentText Label="@sourceLabel" Runs="CitedText.Split(source.Text, anchors.RangesIn(source))" />
-                        </SourceFold>
-                    }
-                </SourceFold>
             </aside>
         </div>
+        <SourceFold>
+            <Facts Items="facts" />
+            <SourceLinesNote>@VoteFacts.SavedData(Data.Source)</SourceLinesNote>
+            @for (var index = 0; index < Data.Sources.Length; index++)
+            {
+                var source = Data.Sources[index];
+                var sourceLabel = $"Source text {index + 1} of {Data.Sources.Length}";
+                <SourceFold Summary="@sourceLabel" FoldId="@((string?)null)">
+                    <VersionSource Version="source" Linked="false" />
+                    <DocumentText Label="@sourceLabel" Runs="CitedText.Split(source.Text, anchors.RangesIn(source))" />
+                </SourceFold>
+            }
+        </SourceFold>
     </article>
 </PublicPage>
 
 @code {
+    private const string FindMember = "Find a member";
+
     private ReportedRecord record = default!;
     private VoteCitationAnchors anchors = default!;
     private (string Yes, string No, string NextStep)? wording;

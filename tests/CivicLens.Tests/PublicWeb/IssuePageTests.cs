@@ -80,6 +80,7 @@ public sealed class IssuePageTests
         var onlyIncludes = await RenderAsync(Data() with { Excludes = [] });
         var none = await RenderAsync(Data() with { Includes = [], Excludes = [] });
 
+        Assert.True(ListPageRender.Precedes(both.QuerySelector(".issue-tabs")!, both.QuerySelector(".issue-scope")!));
         Assert.Equal([PublishedWording.IssueIncludesLabel, PublishedWording.IssueExcludesLabel], both.QuerySelectorAll(".issue-scope-card h2").Select(heading => heading.TextContent));
         Assert.Equal(["Background checks"], both.QuerySelectorAll(".issue-scope-card:first-child li").Select(item => item.TextContent));
         Assert.Equal([PublishedWording.IssueIncludesLabel], onlyIncludes.QuerySelectorAll(".issue-scope-card h2").Select(heading => heading.TextContent));
@@ -125,7 +126,7 @@ public sealed class IssuePageTests
 
         Assert.Equal(["#your-members", "#votes", "#bills", "#parties"], withParties.QuerySelectorAll(".issue-tabs a").Select(link => link.GetAttribute("href")));
         Assert.Equal(["#your-members", "#votes", "#bills"], without.QuerySelectorAll(".issue-tabs a").Select(link => link.GetAttribute("href")));
-        Assert.Equal(["true", null, null], without.QuerySelectorAll(".issue-tabs a").Select(link => link.GetAttribute("aria-current")));
+        Assert.Null(without.QuerySelector(".issue-tabs [aria-current]"));
         Assert.Equal(Root + "method.html#issue-tags", without.QuerySelector(".issue-hero .small a")!.GetAttribute("href"));
     }
 

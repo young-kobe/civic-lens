@@ -33,6 +33,24 @@
                     {
                         <p class="small muted">@OfficialCoverageWords.OfficialSummary(coverage) <a href="@(RootPath + PublicationProtocol.SourcesPagePath)">@OfficialCoverageWords.PageTitle</a>.</p>
                     }
+                    @if (showJump || showNoLinks)
+                    {
+                        <nav class="official-jump" aria-label="On this page">
+                            @if (showJump)
+                            {
+                                <ul role="list">
+                                    @if (showVotes) {<li><a href="#votes">Votes</a></li>}
+                                    @if (showStatements) {<li><a href="#statements">Statements</a></li>}
+                                    @if (showBills) {<li><a href="#bills">Bills</a></li>}
+                                    @if (showIssues) {<li><a href="#issues">Issues</a></li>}
+                                </ul>
+                            }
+                            @if (showNoLinks)
+                            {
+                                <p class="muted small">@OfficialPageText.NoLinks</p>
+                            }
+                        </nav>
+                    }
                 </div>
             </header>
             @if (Data.Attendance.Length > 0 || party is not null || Data.BillsCongress is not null || Data.BillCountsAbsent)
@@ -82,25 +100,6 @@
                 </aside>
             }
             <div class="official-main">
-                @if (showJump || showNoLinks)
-                {
-                    <nav class="official-jump" aria-label="On this page">
-                        @if (showJump)
-                        {
-                            <ul role="list">
-                                @if (showVotes) {<li><a href="#votes">Votes</a></li>}
-                                @if (showStatements) {<li><a href="#statements">Statements</a></li>}
-                                @if (showBills) {<li><a href="#bills">Bills</a></li>}
-                                @if (showIssues) {<li><a href="#issues">Issues</a></li>}
-                            </ul>
-                        }
-                        @if (showNoLinks)
-                        {
-                            <p class="muted small">@OfficialPageText.NoLinks</p>
-                        }
-                    </nav>
-                }
-
                 @if (showVotes)
                 {
                     <section id="votes" class="official-section official-votes" aria-labelledby="votes-title">
