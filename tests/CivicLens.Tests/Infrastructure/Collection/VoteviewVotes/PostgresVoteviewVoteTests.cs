@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using CivicLens.Application.Collection;
+using CivicLens.Application.Collection.Votes;
 using CivicLens.Application.Collection.VoteviewVotes;
 using CivicLens.Infrastructure.Collection;
 using CivicLens.Infrastructure.Collection.Jobs;
@@ -46,15 +47,16 @@ public sealed class PostgresVoteviewVoteTests(PostgresCollection postgres) : IAs
     [Fact]
     public async Task TheRollCallsJobAdmitsTheMembersJobAndTheMembersJobAdmitsTheVotesJobEachKeyedByItsParentSoAReplayAddsNothing()
     {
+        var current = await CurrentCongressAsync();
         var rollCalls = await SucceededJobs.RootAsync(store, connectionString, source, TestJobKeyPrefix + "root");
 
-        var members = Assert.Single((await store.AdmitVoteviewFollowOnsAsync(source, ApiResource.VoteviewRollCalls, rollCalls, 119, default)).Jobs);
+        var members = Assert.Single((await store.AdmitVoteviewFollowOnsAsync(source, ApiResource.VoteviewRollCalls, rollCalls, current, default)).Jobs);
         await SucceededJobs.MarkSucceededAsync(connectionString, members.JobId);
-        var votes = Assert.Single((await store.AdmitVoteviewFollowOnsAsync(source, ApiResource.VoteviewMembers, members.JobId, 119, default)).Jobs);
-        var replay = await store.AdmitVoteviewFollowOnsAsync(source, ApiResource.VoteviewMembers, members.JobId, 119, default);
+        var votes = Assert.Single((await store.AdmitVoteviewFollowOnsAsync(source, ApiResource.VoteviewMembers, members.JobId, current, default)).Jobs);
+        var replay = await store.AdmitVoteviewFollowOnsAsync(source, ApiResource.VoteviewMembers, members.JobId, current, default);
 
-        Assert.Equal(VoteviewUrl.File(VoteviewVoteFixtures.SourceUrl, ApiResource.VoteviewMembers, 119), members.Url);
-        Assert.Equal(VoteviewUrl.File(VoteviewVoteFixtures.SourceUrl, ApiResource.VoteviewVotes, 119), votes.Url);
+        Assert.Equal(VoteviewUrl.File(VoteviewVoteFixtures.SourceUrl, ApiResource.VoteviewMembers, current), members.Url);
+        Assert.Equal(VoteviewUrl.File(VoteviewVoteFixtures.SourceUrl, ApiResource.VoteviewVotes, current), votes.Url);
         Assert.Empty(replay.Jobs);
         Assert.Equal(1, replay.DuplicateCount);
         Assert.Equal(VoteviewJobKeys.Votes(VoteviewVoteFixtures.SourceId, members.JobId),
@@ -62,7 +64,7 @@ public sealed class PostgresVoteviewVoteTests(PostgresCollection postgres) : IAs
     }
 
     [Fact]
-    public async Task AnEarlierCongressAlsoAdmitsTheRollCallsJobOfTheNextCongressAndTheCurrentCongressDoesNot()
+    public async Task AnEarlierCongressAlsoAdmitsTheRollCallsJobOfTheNextCongress()
     {
         var earlier = await SucceededJobs.RootAsync(store, connectionString, source, TestJobKeyPrefix + "root");
 
@@ -80,7 +82,7 @@ public sealed class PostgresVoteviewVoteTests(PostgresCollection postgres) : IAs
         var dayOne = await WalkAsync("day-one", first: 117);
         var dayTwo = await WalkAsync("day-two", first: 117);
 
-        var current = VoteviewJobKeys.CurrentCongress(DateOnly.FromDateTime(DateTime.UtcNow));
+        var current = await CurrentCongressAsync();
         Assert.Equal(Enumerable.Range(117, current - 116),
             dayTwo.Where(job => job.Resource == ApiResource.VoteviewVotes).Select(job => job.Congress));
         Assert.Empty(dayOne.Select(job => job.JobId).Intersect(dayTwo.Select(job => job.JobId)));
@@ -218,6 +220,9 @@ public sealed class PostgresVoteviewVoteTests(PostgresCollection postgres) : IAs
         Assert.False(bumped);
     }
 
+    private async Task<int> CurrentCongressAsync() =>
+        VoteSession.ForYear(Convert.ToInt32(await ScalarAsync("SELECT EXTRACT(YEAR FROM clock_timestamp() AT TIME ZONE 'UTC')"))).Congress;
+
     private async Task<List<(ApiResource Resource, int Congress, string JobId)>> WalkAsync(string rootKey, int first, int? failAtCongress = null)
     {
         var walked = new List<(ApiResource Resource, int Congress, string JobId)>();
@@ -253,7 +258,8 @@ public sealed class PostgresVoteviewVoteTests(PostgresCollection postgres) : IAs
     {
         var rollCalls = await SucceededJobs.RootAsync(store, connectionString, source, TestJobKeyPrefix + name);
         _ = await seeder.AttachCaptureAsync(rollCalls, rollCallsBody);
-        var members = Assert.Single((await store.AdmitVoteviewFollowOnsAsync(source, ApiResource.VoteviewRollCalls, rollCalls, 119, default)).Jobs);
+        var jobs = (await store.AdmitVoteviewFollowOnsAsync(source, ApiResource.VoteviewRollCalls, rollCalls, 119, default)).Jobs;
+        var members = Assert.Single(jobs, job => job.Url == VoteviewUrl.File(VoteviewVoteFixtures.SourceUrl, ApiResource.VoteviewMembers, 119));
         _ = await seeder.AttachCaptureAsync(members.JobId, membersBody);
         await SucceededJobs.MarkSucceededAsync(connectionString, members.JobId);
         var votes = Assert.Single((await store.AdmitVoteviewFollowOnsAsync(source, ApiResource.VoteviewMembers, members.JobId, 119, default)).Jobs);
